@@ -109,6 +109,7 @@ Moduł `allapps_doze_whitelist.zip` przy każdym starcie systemu dodaje **wszyst
 | `zaqe_serial_persist.zip` | Ustawia unikalny numer seryjny USB przy każdym boocie |
 | `allapps_doze_whitelist.zip` | Whitelistuje wszystkie aplikacje użytkownika z Doze/tła przy każdym boocie |
 | `V4A_RE.apk` | Aplikacja ViPER4Android RE (UI/sterowanie efektem) |
+| `patched_boot.zip` | `boot_a_patched.img` — boot spatchowany Magiskiem (Android 12, stock P30, 4 GB). Pasuje tylko do tego samego buildu firmware; flash: `fastboot flash boot_a boot_a_patched.img` |
 
 Instalacja modułów: Magisk → Moduły → Zainstaluj z pamięci → wybierz plik `.zip` → reboot. APK instaluje się normalnie jak każda aplikacja.
 
@@ -207,6 +208,7 @@ The `allapps_doze_whitelist.zip` module adds **every user-installed (non-system)
 | `zaqe_serial_persist.zip` | Sets a unique USB serial number on every boot |
 | `allapps_doze_whitelist.zip` | Whitelists every user app from Doze/background throttling on every boot |
 | `V4A_RE.apk` | The ViPER4Android RE app (UI/control for the effect) |
+| `patched_boot.zip` | `boot_a_patched.img` — Magisk-patched boot (Android 12, stock P30, 4 GB). Only fits the same firmware build; flash with `fastboot flash boot_a boot_a_patched.img` |
 
 Install modules: Magisk → Modules → Install from storage → pick the `.zip` file → reboot. Install the APK like any normal app.
 
