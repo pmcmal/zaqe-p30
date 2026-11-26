@@ -108,6 +108,7 @@ Moduł `allapps_doze_whitelist.zip` przy każdym starcie systemu dodaje **wszyst
 | `zaqe_v4a_own.zip` | Rejestruje silnik DSP ViPER4Android RE w `audio_effects.xml` (własny instalator, bez MMT Extended) |
 | `zaqe_serial_persist.zip` | Ustawia unikalny numer seryjny USB przy każdym boocie |
 | `allapps_doze_whitelist.zip` | Whitelistuje wszystkie aplikacje użytkownika z Doze/tła przy każdym boocie |
+| `zaqe_jitter_silencer.zip` | Wyłącza adaptive battery / adaptive charging / adaptive connectivity / Wi-Fi suspend przy każdym boocie (mniej jittera audio; własny, nieinteraktywny odpowiednik modułu z G88) |
 | `V4A_RE.apk` | Aplikacja ViPER4Android RE (UI/sterowanie efektem) |
 | `patched_boot.zip` | `boot_a_patched.img` — boot spatchowany Magiskiem (Android 12, stock P30, 4 GB). Pasuje tylko do tego samego buildu firmware; flash: `fastboot flash boot_a boot_a_patched.img` |
 
@@ -207,6 +208,7 @@ The `allapps_doze_whitelist.zip` module adds **every user-installed (non-system)
 | `zaqe_v4a_own.zip` | Registers the ViPER4Android RE DSP engine in `audio_effects.xml` (own installer, no MMT Extended) |
 | `zaqe_serial_persist.zip` | Sets a unique USB serial number on every boot |
 | `allapps_doze_whitelist.zip` | Whitelists every user app from Doze/background throttling on every boot |
+| `zaqe_jitter_silencer.zip` | Turns off adaptive battery / adaptive charging / adaptive connectivity / Wi-Fi suspend on every boot (less audio jitter; own non-interactive equivalent of the G88 module) |
 | `V4A_RE.apk` | The ViPER4Android RE app (UI/control for the effect) |
 | `patched_boot.zip` | `boot_a_patched.img` — Magisk-patched boot (Android 12, stock P30, 4 GB). Only fits the same firmware build; flash with `fastboot flash boot_a boot_a_patched.img` |
 
