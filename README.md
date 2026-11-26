@@ -10,8 +10,8 @@
 
 ---
 
-<details open>
-<summary><h2>🇵🇱 Polska wersja (kliknij aby zwinąć)</h2></summary>
+<details>
+<summary><h2>🇵🇱 Polska wersja (kliknij aby rozwinąć)</h2></summary>
 
 
 Repozytorium modów dla odtwarzacza muzyki ZAQE P30 (DAP): root Magiskiem, naprawa obsługi DAC (ES9018) i moduły Magiska. Siostrzane repo: [oilsky-g88](https://github.com/pmcmal/oilsky-g88) — ten sam segment urządzeń, ten sam DAC, wiele fixów przenosi się 1:1.
@@ -61,8 +61,8 @@ Instalacja: Magisk → Moduły → Zainstaluj z pamięci → wybierz plik `.zip`
 
 ---
 
-<details>
-<summary><h2>🇬🇧 English version (click to expand)</h2></summary>
+<details open>
+<summary><h2>🇬🇧 English version (click to collapse)</h2></summary>
 
 # DAP ZAQE P30 - Root, DAC fix and audio mods
 
