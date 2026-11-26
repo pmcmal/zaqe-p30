@@ -29,8 +29,47 @@ Repozytorium modów dla odtwarzacza muzyki ZAQE P30 (DAP): root Magiskiem, napra
 - DAC: **ES9018** (ten sam co w Oilsky G88)
 - Dedykowana ścieżka audio: `ro.vendor.mtk_hifiaudio_support=1`
 
+### ⚡ Odblokowanie bootloadera
+
+> ⚠️ **Odblokowanie bootloadera czyści dane użytkownika.** Zrób kopię zapasową przed rozpoczęciem. Zrzutu `userdata.img` nigdy nie wrzucaj do publicznego repo (konta, hasła, wiadomości).
+
+Urządzenie nie ma przycisków głośności (jest gałka), więc fizyczne potwierdzenie robi się przyciskami odtwarzacza.
+
+1. Włącz opcje deweloperskie (7 stuknięć w numer modelu), a w nich **debugowanie USB** i **odblokowanie OEM**.
+2. Wejdź do fastboota:
+   ```bash
+   adb reboot bootloader
+   ```
+3. Sprawdź stan (przed odblokowaniem: `unlocked: no`):
+   ```bash
+   fastboot getvar unlocked
+   fastboot getvar all
+   ```
+   `fastboot getvar all` pokazuje m.in. `product: k62v1_64_bsp`, sloty A/B i `secure: yes`.
+4. Sprawdź, czy odblokowanie jest dozwolone (wartość różna od 0 = dozwolone):
+   ```bash
+   fastboot flashing get_unlock_ability
+   ```
+5. Odblokuj. **Uwaga:** `fastboot oem unlock` NIE działa na tym urządzeniu (`FAILED (remote: 'unknown command')`) — użyj `flashing`:
+   ```bash
+   fastboot flashing unlock
+   ```
+   Na ekranie urządzenia potwierdź przyciskiem **Wstecz** (poprzedni utwór).
+6. Potwierdź:
+   ```bash
+   fastboot getvar unlocked
+   # unlocked: yes
+   ```
+7. Uruchom system: `fastboot reboot`. **Pierwszy start po odblokowaniu trwa 2–5 minut** i urządzenie stoi na ekranie `orange state` (ostrzeżenie o odblokowanym bootloaderze) — to normalne, nie przerywaj i nie wyłączaj. Dane są wyczyszczone, więc czeka Cię ponowna konfiguracja systemu.
+
+Dalej: root Magiskiem (poniżej).
+
+**Przydatne:** `adb reboot bootloader` działa też, gdy system jest uruchomiony; kombinacja Wstecz + Dalej uruchamia recovery, które oferuje tylko wipe (nie nadaje się do backupu).
+
 ### Root Magiskiem
-Urządzenie rootowane standardowo: spatchowanie `boot.img` Magiskiem i flash przez fastboot (ten sam proces co opisany w repo [oilsky-g88](https://github.com/pmcmal/oilsky-g88#️-poradnik-rootowania-magiskiem-firmware-stockowy) — identyczny chipset MT6765).
+1. Instalacja APK Magiska na urządzenie przez `adb install`.
+2. W aplikacji Magisk: wybranie pliku `boot.img` ze stockowego firmware i spatchowanie go (Magisk → Install → Select and Patch a File) — wynik to `boot_a_patched.img`.
+3. Flash spatchowanego obrazu przez fastboot na slot boot (ten sam ogólny proces co w [oilsky-g88](https://github.com/pmcmal/oilsky-g88#️-poradnik-rootowania-magiskiem-firmware-stockowy) — identyczny chipset MT6765).
 
 ### 🎧 Fix DAC / Viper4Android (direct_pcm offload bypass)
 
@@ -54,12 +93,21 @@ Moduł `acp.zip` (Audio Compatibility Patch) z [oilsky-g88](https://github.com/p
 ### 🔢 Moduł: unikalny numer seryjny USB
 Tak jak G88, ZAQE ma domyślnie generyczny numer seryjny USB `0123456789ABCDEF`, który koliduje z innymi urządzeniami MTK podłączonymi do tego samego komputera. Moduł `zaqe_serial_persist.zip` ustawia unikalny serial przy każdym boocie.
 
+### 🔋 Moduł: whitelisting wszystkich aplikacji (Doze/tło)
+
+Objaw: dźwięk w aplikacjach muzycznych (hi-res) tnie się / zacina po zgaszeniu ekranu.
+
+Przyczyna: standardowy mechanizm Android Doze/App Standby ogranicza sieć i CPU aplikacjom w tle, które nie są na białej liście.
+
+Moduł `allapps_doze_whitelist.zip` przy każdym starcie systemu dodaje **wszystkie zainstalowane aplikacje użytkownika** (nie systemowe) do whitelisty Doze i zezwala im działać w tle (`RUN_IN_BACKGROUND`/`RUN_ANY_IN_BACKGROUND`) — obejmuje to też aplikacje instalowane później, bez potrzeby ręcznego dodawania każdej z osobna.
+
 ### Moduły Magiska w tym repo
 | Plik | Co robi |
 |---|---|
 | `zaqe_direct_pcm_fix.zip` | Zdejmuje flagę `AUDIO_OUTPUT_FLAG_DIRECT` z `direct_pcm` i neutralizuje flagę `deep_buffer` (własny zamiennik ACP) |
 | `zaqe_v4a_own.zip` | Rejestruje silnik DSP ViPER4Android RE w `audio_effects.xml` (własny instalator, bez MMT Extended) |
 | `zaqe_serial_persist.zip` | Ustawia unikalny numer seryjny USB przy każdym boocie |
+| `allapps_doze_whitelist.zip` | Whitelistuje wszystkie aplikacje użytkownika z Doze/tła przy każdym boocie |
 | `V4A_RE.apk` | Aplikacja ViPER4Android RE (UI/sterowanie efektem) |
 
 Instalacja modułów: Magisk → Moduły → Zainstaluj z pamięci → wybierz plik `.zip` → reboot. APK instaluje się normalnie jak każda aplikacja.
@@ -80,6 +128,43 @@ Mod repository for the ZAQE P30 music player (DAP): Magisk root, DAC fix (ES9018
 - Android 12 (SDK 31)
 - DAC: **ES9018** (same as Oilsky G88)
 - Dedicated audio path: `ro.vendor.mtk_hifiaudio_support=1`
+
+### ⚡ Unlocking the bootloader
+
+> ⚠️ **Unlocking the bootloader wipes user data.** Back up first. Never publish a `userdata.img` dump to a public repo (accounts, passwords, messages).
+
+The device has no volume buttons (it has a knob), so physical confirmation uses the player buttons.
+
+1. Enable developer options (tap the model number 7 times), then **USB debugging** and **OEM unlocking**.
+2. Enter fastboot:
+   ```bash
+   adb reboot bootloader
+   ```
+3. Check the state (before unlocking: `unlocked: no`):
+   ```bash
+   fastboot getvar unlocked
+   fastboot getvar all
+   ```
+   `fastboot getvar all` shows e.g. `product: k62v1_64_bsp`, A/B slots and `secure: yes`.
+4. Check that unlocking is allowed (non-zero = allowed):
+   ```bash
+   fastboot flashing get_unlock_ability
+   ```
+5. Unlock. **Note:** `fastboot oem unlock` does NOT work on this device (`FAILED (remote: 'unknown command')`) — use `flashing`:
+   ```bash
+   fastboot flashing unlock
+   ```
+   Confirm on the device with the **Previous** button (previous track).
+6. Verify:
+   ```bash
+   fastboot getvar unlocked
+   # unlocked: yes
+   ```
+7. Boot the system: `fastboot reboot`. **The first boot after unlocking takes 2–5 minutes** and sits on the `orange state` screen (unlocked-bootloader warning) — this is normal, don't interrupt or power off. Data is wiped, so you'll need to set Android up again.
+
+Next: Magisk root (below).
+
+**Handy:** `adb reboot bootloader` also works while Android is running; Previous + Next opens recovery, which only offers wipe (useless for backups).
 
 ### Magisk root
 Rooted the standard way: patch `boot.img` with Magisk and flash via fastboot (same process as described in the [oilsky-g88](https://github.com/pmcmal/oilsky-g88) repo — identical MT6765 chipset).
@@ -106,12 +191,21 @@ The `acp.zip` (Audio Compatibility Patch) module from [oilsky-g88](https://githu
 ### 🔢 Module: unique USB serial number
 Like G88, ZAQE ships with the generic USB serial `0123456789ABCDEF` by default, which collides with other MTK devices connected to the same computer. The `zaqe_serial_persist.zip` module sets a unique serial on every boot.
 
+### 🔋 Module: whitelist all apps (Doze/background)
+
+Symptom: hi-res audio apps stutter/cut out once the screen turns off.
+
+Cause: standard Android Doze/App Standby throttles network and CPU for background apps not on the whitelist.
+
+The `allapps_doze_whitelist.zip` module adds **every user-installed (non-system) app** to the Doze whitelist and allows background running on every boot — this also covers apps installed later, with no need to whitelist each one by hand.
+
 ### Magisk modules in this repo
 | File | What it does |
 |---|---|
 | `zaqe_direct_pcm_fix.zip` | Removes `AUDIO_OUTPUT_FLAG_DIRECT` from `direct_pcm` and neutralizes the `deep_buffer` flag (own ACP replacement) |
 | `zaqe_v4a_own.zip` | Registers the ViPER4Android RE DSP engine in `audio_effects.xml` (own installer, no MMT Extended) |
 | `zaqe_serial_persist.zip` | Sets a unique USB serial number on every boot |
+| `allapps_doze_whitelist.zip` | Whitelists every user app from Doze/background throttling on every boot |
 | `V4A_RE.apk` | The ViPER4Android RE app (UI/control for the effect) |
 
 Install modules: Magisk → Modules → Install from storage → pick the `.zip` file → reboot. Install the APK like any normal app.
