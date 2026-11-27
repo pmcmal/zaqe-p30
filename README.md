@@ -19,12 +19,14 @@ Repozytorium modów dla odtwarzacza muzyki ZAQE P30 (DAP): root Magiskiem, napra
 ### 📋 Spis treści
 - Specyfikacja urządzenia
 - Root Magiskiem
-- 🎧 Fix DAC / Viper4Android (direct_pcm offload bypass)
+- 🎧 Viper4Android RE 8.0 na P30
 - 🔢 Moduł: unikalny numer seryjny USB
+- 🔊 Gałka głośności, 🧰 tinymix, 🧠 swappiness, 🔎 DAC
+- 🧩 TWRP (recovery) dla P30
 - Moduły Magiska w tym repo
 
 ### Specyfikacja urządzenia
-- Chipset: MediaTek MT6765
+- Chipset: MediaTek MT6765 (platforma `k62v1_64_bsp`; bootloader raportuje `MT6762V/WR`)
 - Android 12 (SDK 31)
 - DAC: **ES9018** (ten sam co w Oilsky G88)
 - Dedykowana ścieżka audio: `ro.vendor.mtk_hifiaudio_support=1`
@@ -71,24 +73,21 @@ Dalej: root Magiskiem (poniżej).
 2. W aplikacji Magisk: wybranie pliku `boot.img` ze stockowego firmware i spatchowanie go (Magisk → Install → Select and Patch a File) — wynik to `boot_a_patched.img`.
 3. Flash spatchowanego obrazu przez fastboot na slot boot (ten sam ogólny proces co w [oilsky-g88](https://github.com/pmcmal/oilsky-g88#️-poradnik-rootowania-magiskiem-firmware-stockowy) — identyczny chipset MT6765).
 
-### 🎧 Fix DAC / Viper4Android (direct_pcm offload bypass)
+### 🎧 Viper4Android RE 8.0 na P30
 
-Objaw: DAC (ES9018) nie brzmi jak w oryginale, Viper4Android/EQ nie ma żadnego efektu na dźwięk.
+Wniosek po testach na urządzeniu: **bypass `direct_pcm` NIE jest potrzebny**, a moduł `zaqe_direct_pcm_fix.zip` powodował trzaski/przester na wyjściu 3,5 mm i zaburzał głośność, więc **go nie instaluj** (plik zostaje w repo tylko jako dokumentacja). Viper4Android działa w aplikacjach, które używają standardowego miksera Androida (np. AIMP, Onkyo HF Player). Aplikacje korzystające z AAudio/DIRECT (Poweramp, FiiO Music, HiBy Music) omijają efekty z założenia i Viper na nie nie działa.
 
-Przyczyna: w `/vendor/etc/audio_policy_configuration.xml` port `direct_pcm` ma flagę `AUDIO_OUTPUT_FLAG_DIRECT` — audio idzie bezpośrednio do DSP z pominięciem frameworka audio Androida (offload), więc żadne przetwarzanie software'owe (w tym V4A) nie ma wpływu na dźwięk. Dokładnie ten sam problem i fix jak w [oilsky-g88](https://github.com/pmcmal/oilsky-g88#️-konfiguracja-dla-przetwornika-ess9018-dac).
+Najważniejsze: biblioteka i aplikacja muszą być **zgodne ze sobą**. Starsza para (`libv4a_re` 0.6.x + stara aplikacja) dawała "No processing". Działa para:
+1. Zainstaluj `zaqe_v4a_own.zip` (v2, w tym repo) — rejestruje silnik ViPER4Android RE 8.0 (`libv4a_re.so`, obie architektury) w `audio_effects.xml`, własny instalator bez MMT Extended.
+2. Zrestartuj urządzenie.
+3. Zainstaluj `V4A_RE.apk` (w tym repo, `com.wstxda.viper4android` 8.0).
+4. W aplikacji **tryb legacy zostaw wyłączony**. Ekran statusu sterownika powinien pokazać "Enabled / Processing".
 
-**Fix (w pełni własna, nieinteraktywna instalacja — bez OverlayFS/ACP/AML z Magisk Repo):**
-1. Zainstaluj `zaqe_direct_pcm_fix.zip` (w tym repo) — zdejmuje `AUDIO_OUTPUT_FLAG_DIRECT` z `direct_pcm` i neutralizuje flagę `deep_buffer` (własny zamiennik logiki ACP, patrz niżej).
-2. Zainstaluj `zaqe_v4a_own.zip` (w tym repo) — rejestruje silnik DSP ViPER4Android RE (`libv4a_re.so`, obie architektury) w `audio_effects.xml`, własny instalator (bez frameworka MMT Extended).
-3. Zrestartuj urządzenie.
-4. Zainstaluj `V4A_RE.apk` (w tym repo).
-5. Otwórz aplikację ViPER4Android → ikona koła zębatego (ustawienia) → włącz **tryb legacy** (pierwsza opcja).
+**Sprawdzone, nieistotne dla tego problemu** (pomiń przy debugowaniu podobnych urządzeń): liczba kroków głośności (`indexMax` w `audio_policy_engine_stream_volumes.xml`) i wykrywanie impedancji słuchawek (`HpImpedance_AudioParam.xml`).
 
-**Sprawdzone, nieistotne dla tego problemu** (więc pomiń przy debugowaniu podobnych urządzeń): liczba kroków głośności (`indexMax` w `audio_policy_engine_stream_volumes.xml`) i wykrywanie impedancji słuchawek (`HpImpedance_AudioParam.xml`) — identyczne na działającym G88 i niedziałającym ZAQE, więc nie są przyczyną.
+### 🛠️ Własny zamiennik ACP (historyczne, niezalecane)
 
-### 🛠️ Własny zamiennik ACP (bez interakcji fizycznej)
-
-Moduł `acp.zip` (Audio Compatibility Patch) z [oilsky-g88](https://github.com/pmcmal/oilsky-g88) wymaga podczas instalacji wciśnięcia klawisza głośności w ciągu kilku sekund (potwierdzenie wyboru przez `chooseport`), co nie działa przy instalacji zdalnej (np. przez adb bez fizycznego dostępu). Moduł `zaqe_direct_pcm_fix.zip` w tym repo zawiera więc **własną, w pełni nieinteraktywną reimplementację** kluczowej części logiki ACP ("Patch - nowa logika"): neutralizuje flagę `AUDIO_OUTPUT_FLAG_DEEP_BUFFER` na porcie `deep_buffer` (→ `AUDIO_OUTPUT_FLAG_NONE`), obok już opisanego fixu `direct_pcm`. Oba patche są stosowane razem, bez żadnych promptów.
+Moduł `acp.zip` (Audio Compatibility Patch) z [oilsky-g88](https://github.com/pmcmal/oilsky-g88) wymaga podczas instalacji wciśnięcia klawisza głośności w ciągu kilku sekund (potwierdzenie wyboru przez `chooseport`), co nie działa przy instalacji zdalnej (np. przez adb bez fizycznego dostępu). Moduł `zaqe_direct_pcm_fix.zip` w tym repo zawiera **własną, w pełni nieinteraktywną reimplementację** kluczowej części logiki ACP ("Patch - nowa logika"): neutralizuje flagę `AUDIO_OUTPUT_FLAG_DEEP_BUFFER` na porcie `deep_buffer` (→ `AUDIO_OUTPUT_FLAG_NONE`), obok już opisanego fixu `direct_pcm`. Oba patche są stosowane razem, bez żadnych promptów. **Uwaga:** na P30 ten moduł okazał się niepotrzebny i szkodliwy (trzaski, głośność) — patrz sekcja o Viperze wyżej.
 
 ### 🔢 Moduł: unikalny numer seryjny USB
 Tak jak G88, ZAQE ma domyślnie generyczny numer seryjny USB `0123456789ABCDEF`, który koliduje z innymi urządzeniami MTK podłączonymi do tego samego komputera. Moduł `zaqe_serial_persist.zip` ustawia unikalny serial przy każdym boocie.
@@ -101,18 +100,48 @@ Przyczyna: standardowy mechanizm Android Doze/App Standby ogranicza sieć i CPU 
 
 Moduł `allapps_doze_whitelist.zip` przy każdym starcie systemu dodaje **wszystkie zainstalowane aplikacje użytkownika** (nie systemowe) do whitelisty Doze i zezwala im działać w tle (`RUN_IN_BACKGROUND`/`RUN_ANY_IN_BACKGROUND`) — obejmuje to też aplikacje instalowane później, bez potrzeby ręcznego dodawania każdej z osobna.
 
+### 🔊 Moduł: gałka głośności (`zaqe_volume_fix.zip`)
+Firmware P30 **nigdy nie steruje sprzętową głośnością DAC** (ES9018) z głośności Androida: gałka i klawisze zmieniają tylko głośność programową. Moduł nasłuchuje zdarzeń `volume_changed` (strumień muzyki, `logcat -b events`) i ustawia kontrolkę ALSA `ES9018 Headphone Volume` = indeks × `MAX` / maks. Limit `MAX` (domyślnie 60, zakres 10–100) jest w `/data/adb/zaqe_volume.conf` i jest odczytywany przy każdej zmianie, więc można go zmieniać bez restartu.
+
+### 🧰 Moduł: tinymix (`zaqe_tinymix.zip`)
+Statyczny build `tinymix` (TinyALSA, BSD) dla arm64 w `/system/bin`. Przydaje się do wglądu w kontrolki DAC, np. `tinymix -D 0 contents`, `tinymix -D 0 set "ES9018 Headphone Volume" 30 30`.
+
+### 🧠 Moduł: swappiness (`zaqe_swappiness_fix.zip`)
+Ustawia swappiness grup pamięci (system 40, aplikacje 50) i utrzymuje `system_server`, `surfaceflinger` i composer w grupie `system`, żeby rdzeń systemu nie był zrzucany do swapu przed aplikacjami.
+
+### 🔎 DAC ES9018 — co wiadomo
+- DAC jest zasilany tylko podczas odtwarzania: jądro zlicza aktywne strumienie i wyłącza go ok. minutę po zatrzymaniu (zgodne z błędami I2C `-121` przy zgaszonym DAC).
+- Kontrolki ALSA: `ES9018 Headphone Volume`, `Set_Gain_Control` (LOW/HIGH), `Es9018 CLK Divider`, `Set_HIFI_es9018_State`. **Brak kontrolki filtra cyfrowego.**
+- ⚠️ **Nie zapisuj do `/proc/es9018*`** — zapis wywołuje panic jądra (`sscanf` na wskaźniku użytkownika) i restart urządzenia.
+
+### 🧩 TWRP (recovery) dla P30
+Działający TWRP 3.7.1 (Android 12), do pobrania w [Release](https://github.com/pmcmal/zaqe-p30/releases/tag/twrp-p30) (`twrp_p30.zip`, dwa obrazy: bez roota i z Magiskiem 30.7). Działa: GUI, dotyk, ADB, `super`, **`/data` z FBE (bez hasła)**, *Reboot → System*. Nie działa: MTP (tylko ADB).
+- Wgranie: `fastboot flash boot_a <obraz>`. Zwykły restart uruchamia Androida, a TWRP wchodzi przez `adb reboot recovery` (ADB w TWRP po ok. 40 s).
+- ⚠️ **Slot B jest pusty — nie ma slotu zapasowego.** Gdy urządzenie nie wstaje: wejście w BROM (brak klawiszy głośności; **Prev + Next przy wpinaniu USB**) i [mtkclient](https://github.com/bkerler/mtkclient): `mtk w boot_a <obraz>`. `fastboot boot` jest ignorowane przez ten bootloader.
+- Dlaczego to było trudne (skrót): MediaTekowy `lk` odrzuca obraz boot bez stopki AVB; keystore2 wymaga manifestu VINTF i zamontowanego `/vendor`; FBE wymaga keyringa `fscrypt` w sesji procesu `recovery`; po odszyfrowaniu TWRP przełącza USB na MTP i gadżet się rozpada; a normalny start Androida wymaga stockowego `init` w obrazie recovery-as-boot. Szczegóły i narzędzia: repo `twrp-zaqe-p30` (na razie prywatne).
+
 ### Moduły Magiska w tym repo
 | Plik | Co robi |
 |---|---|
-| `zaqe_direct_pcm_fix.zip` | Zdejmuje flagę `AUDIO_OUTPUT_FLAG_DIRECT` z `direct_pcm` i neutralizuje flagę `deep_buffer` (własny zamiennik ACP) |
-| `zaqe_v4a_own.zip` | Rejestruje silnik DSP ViPER4Android RE w `audio_effects.xml` (własny instalator, bez MMT Extended) |
+| `zaqe_direct_pcm_fix.zip` | ⚠️ **Niezalecany** (trzaski/przester, nie jest potrzebny do Vipera). Zdejmuje flagę `AUDIO_OUTPUT_FLAG_DIRECT` z `direct_pcm` i neutralizuje `deep_buffer` |
+| `zaqe_v4a_own.zip` | Rejestruje silnik DSP ViPER4Android RE 8.0 w `audio_effects.xml` (v2; własny instalator, bez MMT Extended) |
+| `zaqe_volume_fix.zip` | Gałka/klawisze sterują sprzętową głośnością ES9018 (limit `MAX` w `/data/adb/zaqe_volume.conf`) |
+| `zaqe_tinymix.zip` | Dodaje narzędzie `tinymix` (arm64, BSD) |
+| `zaqe_swappiness_fix.zip` | Swappiness grup pamięci (system 40, aplikacje 50) i `system_server`/`surfaceflinger` w grupie `system` |
 | `zaqe_serial_persist.zip` | Ustawia unikalny numer seryjny USB przy każdym boocie |
 | `allapps_doze_whitelist.zip` | Whitelistuje wszystkie aplikacje użytkownika z Doze/tła przy każdym boocie |
 | `zaqe_jitter_silencer.zip` | Wyłącza adaptive battery / adaptive charging / adaptive connectivity / Wi-Fi suspend przy każdym boocie (mniej jittera audio; własny, nieinteraktywny odpowiednik modułu z G88) |
-| `V4A_RE.apk` | Aplikacja ViPER4Android RE (UI/sterowanie efektem) |
+| `V4A_RE.apk` | Aplikacja ViPER4Android RE 8.0 (`com.wstxda.viper4android`, UI/sterowanie efektem) — musi pasować do `zaqe_v4a_own.zip` v2 |
 | `patched_boot.zip` | `boot_a_patched.img` — boot spatchowany Magiskiem (Android 12, stock P30, 4 GB). Pasuje tylko do tego samego buildu firmware; flash: `fastboot flash boot_a boot_a_patched.img` |
 
 Instalacja modułów: Magisk → Moduły → Zainstaluj z pamięci → wybierz plik `.zip` → reboot. APK instaluje się normalnie jak każda aplikacja.
+
+---
+
+> [!TIP]
+> ☕ Jeśli pomogłem, postaw mi kawę, poświęciłem na to kilka wieczorów :) https://tipped.pl/pmcmalec
+
+---
 
 </details>
 
@@ -126,7 +155,7 @@ Instalacja modułów: Magisk → Moduły → Zainstaluj z pamięci → wybierz p
 Mod repository for the ZAQE P30 music player (DAP): Magisk root, DAC fix (ES9018) and Magisk modules. Sister repo: [oilsky-g88](https://github.com/pmcmal/oilsky-g88) — same device segment, same DAC, many fixes port over 1:1.
 
 ### Device spec
-- Chipset: MediaTek MT6765
+- Chipset: MediaTek MT6765 (platform `k62v1_64_bsp`; the bootloader reports `MT6762V/WR`)
 - Android 12 (SDK 31)
 - DAC: **ES9018** (same as Oilsky G88)
 - Dedicated audio path: `ro.vendor.mtk_hifiaudio_support=1`
@@ -171,24 +200,21 @@ Next: Magisk root (below).
 ### Magisk root
 Rooted the standard way: patch `boot.img` with Magisk and flash via fastboot (same process as described in the [oilsky-g88](https://github.com/pmcmal/oilsky-g88) repo — identical MT6765 chipset).
 
-### 🎧 DAC / Viper4Android fix (direct_pcm offload bypass)
+### 🎧 Viper4Android RE 8.0 on the P30
 
-Symptom: the DAC (ES9018) doesn't sound like the original, Viper4Android/EQ has no effect on the sound.
+Conclusion after on-device testing: the **`direct_pcm` bypass is NOT needed**, and the `zaqe_direct_pcm_fix.zip` module caused crackling/distortion on the 3.5 mm output and broke the volume behaviour, so **do not install it** (the file stays in the repo for documentation only). Viper4Android works in apps that use the standard Android mixer (e.g. AIMP, Onkyo HF Player). Apps that use AAudio/DIRECT (Poweramp, FiiO Music, HiBy Music) bypass effects by design and Viper does not affect them.
 
-Cause: in `/vendor/etc/audio_policy_configuration.xml`, the `direct_pcm` port has the `AUDIO_OUTPUT_FLAG_DIRECT` flag — audio goes straight to the DSP, bypassing the Android audio framework (offload), so no software processing (including V4A) can touch it. Same exact issue and fix as in [oilsky-g88](https://github.com/pmcmal/oilsky-g88).
+What matters: the library and the app must **match**. The older pair (`libv4a_re` 0.6.x + the old app) gave "No processing". This pair works:
+1. Install `zaqe_v4a_own.zip` (v2, in this repo) — registers the ViPER4Android RE 8.0 DSP engine (`libv4a_re.so`, both ABIs) in `audio_effects.xml`, own installer without MMT Extended.
+2. Reboot.
+3. Install `V4A_RE.apk` (in this repo, `com.wstxda.viper4android` 8.0).
+4. In the app **leave legacy mode off**. The driver status screen should show "Enabled / Processing".
 
-**Fix (fully own, non-interactive install — no OverlayFS/ACP/AML from Magisk Repo):**
-1. Install `zaqe_direct_pcm_fix.zip` (in this repo) — removes `AUDIO_OUTPUT_FLAG_DIRECT` from `direct_pcm` and neutralizes the `deep_buffer` flag (own replacement for ACP's patch logic, see below).
-2. Install `zaqe_v4a_own.zip` (in this repo) — registers the ViPER4Android RE DSP engine (`libv4a_re.so`, both ABIs) in `audio_effects.xml`, own installer (no MMT Extended framework).
-3. Reboot.
-4. Install `V4A_RE.apk` (in this repo).
-5. Open the ViPER4Android app → gear icon (settings) → enable **legacy mode** (first option).
+**Checked and ruled out for this problem** (skip when debugging similar devices): volume step count (`indexMax` in `audio_policy_engine_stream_volumes.xml`) and headphone impedance detection (`HpImpedance_AudioParam.xml`).
 
-**Checked and ruled out** (so skip these when debugging similar devices): volume step count (`indexMax` in `audio_policy_engine_stream_volumes.xml`) and headphone impedance detection (`HpImpedance_AudioParam.xml`) — identical on the working G88 and the broken ZAQE, so not the cause.
+### 🛠️ Own ACP replacement (historical, not recommended)
 
-### 🛠️ Own ACP replacement (no physical interaction needed)
-
-The `acp.zip` (Audio Compatibility Patch) module from [oilsky-g88](https://github.com/pmcmal/oilsky-g88) requires pressing a volume key within a few seconds during install (`chooseport` confirmation), which doesn't work for remote installs (e.g. via adb with no physical access). The `zaqe_direct_pcm_fix.zip` module in this repo instead ships a **fully non-interactive reimplementation** of ACP's key logic ("Patch - new logic"): it neutralizes the `AUDIO_OUTPUT_FLAG_DEEP_BUFFER` flag on the `deep_buffer` port (→ `AUDIO_OUTPUT_FLAG_NONE`), alongside the `direct_pcm` fix above. Both patches are applied together, no prompts.
+The `acp.zip` (Audio Compatibility Patch) module from [oilsky-g88](https://github.com/pmcmal/oilsky-g88) requires pressing a volume key within a few seconds during install (`chooseport` confirmation), which doesn't work for remote installs (e.g. via adb with no physical access). The `zaqe_direct_pcm_fix.zip` module in this repo instead ships a **fully non-interactive reimplementation** of ACP's key logic ("Patch - new logic"): it neutralizes the `AUDIO_OUTPUT_FLAG_DEEP_BUFFER` flag on the `deep_buffer` port (→ `AUDIO_OUTPUT_FLAG_NONE`), alongside the `direct_pcm` fix above. Both patches are applied together, no prompts. **Note:** on the P30 this module turned out to be unnecessary and harmful (crackle, volume) — see the Viper section above.
 
 ### 🔢 Module: unique USB serial number
 Like G88, ZAQE ships with the generic USB serial `0123456789ABCDEF` by default, which collides with other MTK devices connected to the same computer. The `zaqe_serial_persist.zip` module sets a unique serial on every boot.
@@ -201,17 +227,47 @@ Cause: standard Android Doze/App Standby throttles network and CPU for backgroun
 
 The `allapps_doze_whitelist.zip` module adds **every user-installed (non-system) app** to the Doze whitelist and allows background running on every boot — this also covers apps installed later, with no need to whitelist each one by hand.
 
+### 🔊 Module: volume knob (`zaqe_volume_fix.zip`)
+The P30 firmware **never drives the DAC's (ES9018) hardware volume** from the Android volume: the knob and keys only change the software volume. The module listens for `volume_changed` events (music stream, `logcat -b events`) and sets the ALSA control `ES9018 Headphone Volume` = index × `MAX` / max. The `MAX` cap (default 60, range 10–100) lives in `/data/adb/zaqe_volume.conf` and is re-read on every change, so it can be changed without a reboot.
+
+### 🧰 Module: tinymix (`zaqe_tinymix.zip`)
+A static arm64 build of `tinymix` (TinyALSA, BSD) in `/system/bin`. Handy for inspecting the DAC controls, e.g. `tinymix -D 0 contents`, `tinymix -D 0 set "ES9018 Headphone Volume" 30 30`.
+
+### 🧠 Module: swappiness (`zaqe_swappiness_fix.zip`)
+Sets the memory-cgroup swappiness (system 40, apps 50) and keeps `system_server`, `surfaceflinger` and the composer in the `system` group, so the core of the system is not pushed to swap before the apps.
+
+### 🔎 The ES9018 DAC — what is known
+- The DAC is only powered while playing: the kernel counts active streams and powers it off about a minute after playback stops (matches the I2C `-121` errors while it is off).
+- ALSA controls: `ES9018 Headphone Volume`, `Set_Gain_Control` (LOW/HIGH), `Es9018 CLK Divider`, `Set_HIFI_es9018_State`. **There is no digital-filter control.**
+- ⚠️ **Do not write to `/proc/es9018*`** — a write panics the kernel (`sscanf` on a user pointer) and reboots the device.
+
+### 🧩 TWRP (recovery) for the P30
+A working TWRP 3.7.1 (Android 12), downloadable from the [Release](https://github.com/pmcmal/zaqe-p30/releases/tag/twrp-p30) (`twrp_p30.zip`, two images: no root and with Magisk 30.7). Works: GUI, touch, ADB, `super`, **`/data` with FBE (no password)**, *Reboot -> System*. Not available: MTP (ADB only).
+- Flash: `fastboot flash boot_a <image>`. A plain reboot boots Android; TWRP is entered with `adb reboot recovery` (ADB in TWRP after ~40 s).
+- ⚠️ **Slot B is empty — there is no fallback slot.** If the device does not boot: enter BROM (no volume keys; **Prev + Next while plugging USB**) and use [mtkclient](https://github.com/bkerler/mtkclient): `mtk w boot_a <image>`. `fastboot boot` is ignored by this bootloader.
+- Why it was hard (short): the MediaTek `lk` rejects a boot image without an AVB footer; keystore2 needs a VINTF manifest and a mounted `/vendor`; FBE needs the `fscrypt` keyring in the `recovery` process session; after decrypting, TWRP switches USB to MTP and the gadget collapses; and a normal Android boot needs the stock `init` in a recovery-as-boot image. Details and tools: the `twrp-zaqe-p30` repo (private for now).
+
 ### Magisk modules in this repo
 | File | What it does |
 |---|---|
-| `zaqe_direct_pcm_fix.zip` | Removes `AUDIO_OUTPUT_FLAG_DIRECT` from `direct_pcm` and neutralizes the `deep_buffer` flag (own ACP replacement) |
-| `zaqe_v4a_own.zip` | Registers the ViPER4Android RE DSP engine in `audio_effects.xml` (own installer, no MMT Extended) |
+| `zaqe_direct_pcm_fix.zip` | ⚠️ **Not recommended** (crackle/distortion, not needed for Viper). Removes `AUDIO_OUTPUT_FLAG_DIRECT` from `direct_pcm` and neutralizes `deep_buffer` |
+| `zaqe_v4a_own.zip` | Registers the ViPER4Android RE 8.0 DSP engine in `audio_effects.xml` (v2; own installer, no MMT Extended) |
+| `zaqe_volume_fix.zip` | Knob/keys drive the ES9018 hardware volume (`MAX` cap in `/data/adb/zaqe_volume.conf`) |
+| `zaqe_tinymix.zip` | Adds the `tinymix` tool (arm64, BSD) |
+| `zaqe_swappiness_fix.zip` | Memory-cgroup swappiness (system 40, apps 50) and `system_server`/`surfaceflinger` kept in the `system` group |
 | `zaqe_serial_persist.zip` | Sets a unique USB serial number on every boot |
 | `allapps_doze_whitelist.zip` | Whitelists every user app from Doze/background throttling on every boot |
 | `zaqe_jitter_silencer.zip` | Turns off adaptive battery / adaptive charging / adaptive connectivity / Wi-Fi suspend on every boot (less audio jitter; own non-interactive equivalent of the G88 module) |
-| `V4A_RE.apk` | The ViPER4Android RE app (UI/control for the effect) |
+| `V4A_RE.apk` | The ViPER4Android RE 8.0 app (`com.wstxda.viper4android`, UI/control for the effect) — must match `zaqe_v4a_own.zip` v2 |
 | `patched_boot.zip` | `boot_a_patched.img` — Magisk-patched boot (Android 12, stock P30, 4 GB). Only fits the same firmware build; flash with `fastboot flash boot_a boot_a_patched.img` |
 
 Install modules: Magisk → Modules → Install from storage → pick the `.zip` file → reboot. Install the APK like any normal app.
+
+---
+
+> [!TIP]
+> ☕ If I helped, give me a tip, I spent several evenings on it :) https://tipped.pl/pmcmalec
+
+---
 
 </details>
