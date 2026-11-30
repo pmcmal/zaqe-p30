@@ -208,6 +208,16 @@ Wyłącza (dla użytkownika 0, `pm disable-user`) krótką listę pakietów, kt�
 
 Zmierzony efekt (zaraz po zastosowaniu): zajętość pamięci praktycznie bez zmian, bo te pakiety i tak nie były uruchomione; zysk dotyczy głównie wybudzeń od usług lokalizacji i telemetrii i zostanie oceniony loggerem.
 
+### 🎚️ Starsze sterowniki ViPER4Android (32-bit): `zaqe_v4a_classic.zip` i `zaqe_v4a_2340.zip`
+Zakładałem, że klasyczny Viper (32-bit) nie zadziała, bo `audioserver` jest 64-bitowy. To był błąd: efekty ładuje **32-bitowa usługa HAL audio** (`android.hardware.audio.service.mediatek`, `IEffectsFactory 7.0`), więc 32-bitowe sterowniki `libv4a_fx.so` ładują się normalnie. Są dwa gotowe moduły (każdy rejestruje sterownik w `audio_effects.xml` pod UUID `41d3c987-e6cf-11e3-a88a-11aba5d5c51b`):
+
+| Moduł | Sterownik | Aplikacja |
+|---|---|---|
+| `zaqe_v4a_classic.zip` | ViPER4Android FX 2.7.2.1, sterownik 2.5.0.4 (z [ViPER4AndroidRepackaged](https://github.com/programminghoch10/ViPER4AndroidRepackaged)) | `V4A_classic_2.7.2.1.apk` (`com.pittvandewitt.viperfx`) |
+| `zaqe_v4a_2340.zip` | ViPER4Android 2.3.4.0 (z [Miyaku/mkv4a-old](https://www.github.com/Miyaku/mkv4a-old)) | `V4A_2.3.4.0_old.apk` (`com.vipercn.mokee.viper4android_v2`) |
+
+**Włączony ma być tylko jeden** z trzech modułów Vipera (`zaqe_v4a_own`, `zaqe_v4a_classic`, `zaqe_v4a_2340`); pozostałym dodaj plik `disable` i zrestartuj. Sprawdzenie: `dumpsys media.audio_flinger | grep -i viper` pokazuje wersję sterownika (`[2.5.0.4]` albo `[2.3.4.0]`), a podczas odtwarzania musi być co najmniej „1 Effect Chains". Moduł pilnujący (`zaqe_modem_viper_keep`, v3) sam wybiera aplikację odpowiadającą włączonemu modułowi. Które brzmi najlepiej, to kwestia słuchu; to nie zostało zmierzone.
+
 ### 🧪 Moduły: eksperyment z priorytetem miksera i logger (`zaqe_audio_rt.zip`, `zaqe_audio_logger.zip`)
 `zaqe_audio_rt.zip` (**eksperymentalny**) nadaje wątkom miksera `AudioOut_*` priorytet czasu rzeczywistego `SCHED_FIFO` 2 (co 30 s, bo wątki są tworzone na nowo). Uzasadnienie: patrz „Wątek miksera nie jest czasu rzeczywistego" wyżej. Wpływu na słuch nie zweryfikowałem; wyłączysz go plikiem `disable` i rebootem.
 
@@ -218,6 +228,8 @@ Zmierzony efekt (zaraz po zastosowaniu): zajętość pamięci praktycznie bez zm
 |---|---|
 | `zaqe_direct_pcm_fix.zip` | ⚠️ **Niezalecany** (trzaski/przester, nie jest potrzebny do Vipera). Zdejmuje flagę `AUDIO_OUTPUT_FLAG_DIRECT` z `direct_pcm` i neutralizuje `deep_buffer` |
 | `zaqe_v4a_own.zip` | Rejestruje silnik DSP ViPER4Android RE 8.0 w `audio_effects.xml` (v2; własny instalator, bez MMT Extended) |
+| `zaqe_v4a_classic.zip` | Rejestruje starszy 32-bitowy sterownik ViPER4Android FX 2.7.2.1 (2.5.0.4); zamiast `zaqe_v4a_own` |
+| `zaqe_v4a_2340.zip` | Rejestruje sterownik ViPER4Android 2.3.4.0; zamiast pozostałych modułów Vipera |
 | `zaqe_volume_fix.zip` | Gałka/klawisze sterują sprzętową głośnością ES9018 (limit `MAX` w `/data/adb/zaqe_volume.conf`) |
 | `zaqe_tinymix.zip` | Dodaje narzędzie `tinymix` (arm64, BSD) |
 | `zaqe_swappiness_fix.zip` | Swappiness grup pamięci (system 40, aplikacje 50) i `system_server`/`surfaceflinger` w grupie `system` |
@@ -229,6 +241,8 @@ Zmierzony efekt (zaraz po zastosowaniu): zajętość pamięci praktycznie bez zm
 | `zaqe_audio_logger.zip` | Tylko diagnostyka: co 20 s podczas grania loguje underruny, obciążenie, CPU, temperaturę, pamięć i stan Vipera |
 | `zaqe_debloat_light.zip` | Wyłącza krótką listę zbędnych pakietów Google/systemowych i lokalizację (lista w `packages.txt`, usunięcie modułu przywraca) |
 | `V4A_RE.apk` | Aplikacja ViPER4Android RE 8.0 (`com.wstxda.viper4android`, UI/sterowanie efektem) — musi pasować do `zaqe_v4a_own.zip` v2 |
+| `V4A_classic_2.7.2.1.apk` | Aplikacja ViPER4Android FX 2.7.2.1 (`com.pittvandewitt.viperfx`) — do `zaqe_v4a_classic.zip` |
+| `V4A_2.3.4.0_old.apk` | Stara aplikacja ViPER4Android (`com.vipercn.mokee.viper4android_v2`) — do `zaqe_v4a_2340.zip` |
 | `patched_boot.zip` | `boot_a_patched.img` — boot spatchowany Magiskiem (Android 12, stock P30, 4 GB). Pasuje tylko do tego samego buildu firmware; flash: `fastboot flash boot_a boot_a_patched.img` |
 
 Instalacja modułów: Magisk → Moduły → Zainstaluj z pamięci → wybierz plik `.zip` → reboot. APK instaluje się normalnie jak każda aplikacja.
@@ -422,6 +436,16 @@ Disables (for user 0, `pm disable-user`) a short list of packages a DAP does not
 
 Measured effect (right after applying): memory usage practically unchanged, since those packages were not running anyway; the gain is mainly fewer wake-ups from location services and telemetry, to be judged with the logger.
 
+### 🎚️ Older 32-bit ViPER4Android drivers: `zaqe_v4a_classic.zip` and `zaqe_v4a_2340.zip`
+I had assumed the classic (32-bit) Viper could not work because `audioserver` is 64-bit. That was wrong: effects are loaded by the **32-bit audio HAL service** (`android.hardware.audio.service.mediatek`, `IEffectsFactory 7.0`), so 32-bit `libv4a_fx.so` drivers load fine. Two ready modules (each registers the driver in `audio_effects.xml` under UUID `41d3c987-e6cf-11e3-a88a-11aba5d5c51b`):
+
+| Module | Driver | App |
+|---|---|---|
+| `zaqe_v4a_classic.zip` | ViPER4Android FX 2.7.2.1, driver 2.5.0.4 (from [ViPER4AndroidRepackaged](https://github.com/programminghoch10/ViPER4AndroidRepackaged)) | `V4A_classic_2.7.2.1.apk` (`com.pittvandewitt.viperfx`) |
+| `zaqe_v4a_2340.zip` | ViPER4Android 2.3.4.0 (from [Miyaku/mkv4a-old](https://www.github.com/Miyaku/mkv4a-old)) | `V4A_2.3.4.0_old.apk` (`com.vipercn.mokee.viper4android_v2`) |
+
+**Only one** of the three Viper modules should be enabled (`zaqe_v4a_own`, `zaqe_v4a_classic`, `zaqe_v4a_2340`); add a `disable` file to the others and reboot. To verify: `dumpsys media.audio_flinger | grep -i viper` shows the driver version (`[2.5.0.4]` or `[2.3.4.0]`), and during playback there must be at least "1 Effect Chains". The keepalive module (`zaqe_modem_viper_keep`, v3) picks the app that matches the enabled module by itself. Which one sounds best is a matter of ears; it was not measured.
+
 ### 🧪 Modules: mixer-priority experiment and logger (`zaqe_audio_rt.zip`, `zaqe_audio_logger.zip`)
 `zaqe_audio_rt.zip` (**experimental**) gives the `AudioOut_*` mixer threads real-time `SCHED_FIFO` priority 2 (re-applied every 30 s because the threads are recreated). Rationale: see "The mixer thread is not real-time" above. I have not verified the audible effect; disable it with a `disable` file and a reboot.
 
@@ -432,6 +456,8 @@ Measured effect (right after applying): memory usage practically unchanged, sinc
 |---|---|
 | `zaqe_direct_pcm_fix.zip` | ⚠️ **Not recommended** (crackle/distortion, not needed for Viper). Removes `AUDIO_OUTPUT_FLAG_DIRECT` from `direct_pcm` and neutralizes `deep_buffer` |
 | `zaqe_v4a_own.zip` | Registers the ViPER4Android RE 8.0 DSP engine in `audio_effects.xml` (v2; own installer, no MMT Extended) |
+| `zaqe_v4a_classic.zip` | Registers the older 32-bit ViPER4Android FX 2.7.2.1 driver (2.5.0.4); instead of `zaqe_v4a_own` |
+| `zaqe_v4a_2340.zip` | Registers the ViPER4Android 2.3.4.0 driver; instead of the other Viper modules |
 | `zaqe_volume_fix.zip` | Knob/keys drive the ES9018 hardware volume (`MAX` cap in `/data/adb/zaqe_volume.conf`) |
 | `zaqe_tinymix.zip` | Adds the `tinymix` tool (arm64, BSD) |
 | `zaqe_swappiness_fix.zip` | Memory-cgroup swappiness (system 40, apps 50) and `system_server`/`surfaceflinger` kept in the `system` group |
@@ -443,6 +469,8 @@ Measured effect (right after applying): memory usage practically unchanged, sinc
 | `zaqe_audio_logger.zip` | Diagnostics only: every 20 s while playing it logs underruns, load, CPU, temperature, memory and Viper state |
 | `zaqe_debloat_light.zip` | Disables a short list of unneeded Google/system packages and location (list in `packages.txt`, removing the module restores them) |
 | `V4A_RE.apk` | The ViPER4Android RE 8.0 app (`com.wstxda.viper4android`, UI/control for the effect) — must match `zaqe_v4a_own.zip` v2 |
+| `V4A_classic_2.7.2.1.apk` | ViPER4Android FX 2.7.2.1 app (`com.pittvandewitt.viperfx`) — for `zaqe_v4a_classic.zip` |
+| `V4A_2.3.4.0_old.apk` | Old ViPER4Android app (`com.vipercn.mokee.viper4android_v2`) — for `zaqe_v4a_2340.zip` |
 | `patched_boot.zip` | `boot_a_patched.img` — Magisk-patched boot (Android 12, stock P30, 4 GB). Only fits the same firmware build; flash with `fastboot flash boot_a boot_a_patched.img` |
 
 Install modules: Magisk → Modules → Install from storage → pick the `.zip` file → reboot. Install the APK like any normal app.
