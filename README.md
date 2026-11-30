@@ -163,7 +163,7 @@ Kolejność ma znaczenie. Każdy krok sprawdzaj, zanim przejdziesz do następneg
 4. `zaqe_v4a_own.zip`, **reboot**, potem `V4A_RE.apk` (Viper; nie instaluj `zaqe_direct_pcm_fix.zip`).
 5. `zaqe_swappiness_fix.zip`, `allapps_doze_whitelist.zip`, `zaqe_jitter_silencer.zip` (stabilność przy zgaszonym ekranie).
 6. `zaqe_modem_viper_keep.zip` (wyłączenie pętli modemu i pilnowanie Vipera).
-7. Opcjonalnie: `zaqe_audio_rt.zip` (eksperyment, patrz niżej) i `zaqe_audio_logger.zip` (tylko pomiar, nic nie zmienia).
+7. Opcjonalnie: `zaqe_debloat_light.zip` (wyłącza zbędne pakiety i lokalizację), `zaqe_audio_rt.zip` (eksperyment, patrz niżej) i `zaqe_audio_logger.zip` (tylko pomiar, nic nie zmienia).
 
 **4. Weryfikacja (wszystko po `adb shell su -c "..."`)**
 - Modem zatrzymany: `getprop init.svc.ccci_mdinit` → `stopped`, a w `dmesg` nie przybywa `MD exception`.
@@ -203,6 +203,11 @@ Poniższe pochodzi z opisów autorów modułów; **nie testowałem ich na tym ur
 - Dokumentacja AOSP o [przyczynach opóźnień i underrunów](https://source.android.com/docs/core/audio/latency/contrib) potwierdza, że przyczyny to m.in. planowanie CFS, wątki czasu rzeczywistego, długie obsługi przerwań i oszczędzanie energii; większe bufory pomagają kosztem opóźnienia.
 - Bit-perfect z [preferred mixer attributes](https://source.android.com/docs/core/audio/preferred-mixer-attr) wymaga wsparcia HAL (AIDL) i dotyczy głównie USB — nie wbudowanej ścieżki P30 (Android 12).
 
+### 🧹 Moduł: lekkie odchudzenie + lokalizacja wyłączona (`zaqe_debloat_light.zip`)
+Wyłącza (dla użytkownika 0, `pm disable-user`) krótką listę pakietów, których DAP nie potrzebuje: `printservice.recommendation`, `feedback`, `onetimeinitializer`, `partnersetup`, `nearby.halfsheet`, `apps.restore`, `calendar`, `cellbroadcastreceiver`/`cellbroadcastservice` (brak SIM), `hotspot2.osulogin`, `mainline.telemetry`, oraz ustawia `location_mode=0` (zatrzymuje usługi lokalizacji GMS). **Nie rusza** Usług Google Play, Sklepu Play, WebView, `networkstack`, `permissioncontroller` ani aplikacji muzycznych. Lista jest w `packages.txt` w module (jeden pakiet na linię), wynik w `/data/local/tmp/zaqe_debloat.log`. Usunięcie modułu w Magisku włącza wszystko z powrotem; ręcznie: `pm enable <pakiet>` i `settings put secure location_mode 3`. Uwaga: wyłączenie modułu plikiem `disable` NIE przywraca pakietów.
+
+Zmierzony efekt (zaraz po zastosowaniu): zajętość pamięci praktycznie bez zmian, bo te pakiety i tak nie były uruchomione; zysk dotyczy głównie wybudzeń od usług lokalizacji i telemetrii i zostanie oceniony loggerem.
+
 ### 🧪 Moduły: eksperyment z priorytetem miksera i logger (`zaqe_audio_rt.zip`, `zaqe_audio_logger.zip`)
 `zaqe_audio_rt.zip` (**eksperymentalny**) nadaje wątkom miksera `AudioOut_*` priorytet czasu rzeczywistego `SCHED_FIFO` 2 (co 30 s, bo wątki są tworzone na nowo). Uzasadnienie: patrz „Wątek miksera nie jest czasu rzeczywistego" wyżej. Wpływu na słuch nie zweryfikowałem; wyłączysz go plikiem `disable` i rebootem.
 
@@ -222,6 +227,7 @@ Poniższe pochodzi z opisów autorów modułów; **nie testowałem ich na tym ur
 | `zaqe_modem_viper_keep.zip` | Zatrzymuje pętlę resetów modemu (brak SIM) i pilnuje procesu Viper4Android (wznawia po zabiciu, wyłącza z oszczędzania) |
 | `zaqe_audio_rt.zip` | 🧪 Eksperyment: priorytet czasu rzeczywistego (`SCHED_FIFO` 2) dla wątków miksera `AudioOut_*` |
 | `zaqe_audio_logger.zip` | Tylko diagnostyka: co 20 s podczas grania loguje underruny, obciążenie, CPU, temperaturę, pamięć i stan Vipera |
+| `zaqe_debloat_light.zip` | Wyłącza krótką listę zbędnych pakietów Google/systemowych i lokalizację (lista w `packages.txt`, usunięcie modułu przywraca) |
 | `V4A_RE.apk` | Aplikacja ViPER4Android RE 8.0 (`com.wstxda.viper4android`, UI/sterowanie efektem) — musi pasować do `zaqe_v4a_own.zip` v2 |
 | `patched_boot.zip` | `boot_a_patched.img` — boot spatchowany Magiskiem (Android 12, stock P30, 4 GB). Pasuje tylko do tego samego buildu firmware; flash: `fastboot flash boot_a boot_a_patched.img` |
 
@@ -371,7 +377,7 @@ Order matters. Verify each step before moving on.
 4. `zaqe_v4a_own.zip`, **reboot**, then `V4A_RE.apk` (Viper; do not install `zaqe_direct_pcm_fix.zip`).
 5. `zaqe_swappiness_fix.zip`, `allapps_doze_whitelist.zip`, `zaqe_jitter_silencer.zip` (stability with the screen off).
 6. `zaqe_modem_viper_keep.zip` (stops the modem loop and keeps Viper alive).
-7. Optional: `zaqe_audio_rt.zip` (experiment, see below) and `zaqe_audio_logger.zip` (measurement only, changes nothing).
+7. Optional: `zaqe_debloat_light.zip` (disables unneeded packages and location), `zaqe_audio_rt.zip` (experiment, see below) and `zaqe_audio_logger.zip` (measurement only, changes nothing).
 
 **4. Verification (everything through `adb shell su -c "..."`)**
 - Modem stopped: `getprop init.svc.ccci_mdinit` → `stopped`, and `dmesg` no longer collects `MD exception` lines.
@@ -411,6 +417,11 @@ The following comes from the module authors' own descriptions; **I did not test 
 - AOSP documentation on the [causes of latency and underruns](https://source.android.com/docs/core/audio/latency/contrib) confirms the causes include CFS scheduling, real-time threads, long interrupt handlers and power management; bigger buffers help at the cost of latency.
 - Bit-perfect via [preferred mixer attributes](https://source.android.com/docs/core/audio/preferred-mixer-attr) needs HAL (AIDL) support and mainly applies to USB — not the P30's built-in path (Android 12).
 
+### 🧹 Module: light debloat + location off (`zaqe_debloat_light.zip`)
+Disables (for user 0, `pm disable-user`) a short list of packages a DAP does not need: `printservice.recommendation`, `feedback`, `onetimeinitializer`, `partnersetup`, `nearby.halfsheet`, `apps.restore`, `calendar`, `cellbroadcastreceiver`/`cellbroadcastservice` (no SIM), `hotspot2.osulogin`, `mainline.telemetry`, and sets `location_mode=0` (stops the GMS location services). It **does not touch** Google Play Services, the Play Store, WebView, `networkstack`, `permissioncontroller` or the music apps. The list lives in the module's `packages.txt` (one package per line), the result in `/data/local/tmp/zaqe_debloat.log`. Removing the module in Magisk re-enables everything; by hand: `pm enable <package>` and `settings put secure location_mode 3`. Note: disabling the module with a `disable` file does NOT restore the packages.
+
+Measured effect (right after applying): memory usage practically unchanged, since those packages were not running anyway; the gain is mainly fewer wake-ups from location services and telemetry, to be judged with the logger.
+
 ### 🧪 Modules: mixer-priority experiment and logger (`zaqe_audio_rt.zip`, `zaqe_audio_logger.zip`)
 `zaqe_audio_rt.zip` (**experimental**) gives the `AudioOut_*` mixer threads real-time `SCHED_FIFO` priority 2 (re-applied every 30 s because the threads are recreated). Rationale: see "The mixer thread is not real-time" above. I have not verified the audible effect; disable it with a `disable` file and a reboot.
 
@@ -430,6 +441,7 @@ The following comes from the module authors' own descriptions; **I did not test 
 | `zaqe_modem_viper_keep.zip` | Stops the modem reset loop (no SIM) and keeps the Viper4Android process alive (restarts it after a kill, exempts it from standby) |
 | `zaqe_audio_rt.zip` | 🧪 Experiment: real-time priority (`SCHED_FIFO` 2) for the `AudioOut_*` mixer threads |
 | `zaqe_audio_logger.zip` | Diagnostics only: every 20 s while playing it logs underruns, load, CPU, temperature, memory and Viper state |
+| `zaqe_debloat_light.zip` | Disables a short list of unneeded Google/system packages and location (list in `packages.txt`, removing the module restores them) |
 | `V4A_RE.apk` | The ViPER4Android RE 8.0 app (`com.wstxda.viper4android`, UI/control for the effect) — must match `zaqe_v4a_own.zip` v2 |
 | `patched_boot.zip` | `boot_a_patched.img` — Magisk-patched boot (Android 12, stock P30, 4 GB). Only fits the same firmware build; flash with `fastboot flash boot_a boot_a_patched.img` |
 
