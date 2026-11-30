@@ -218,6 +218,8 @@ Zakładałem, że klasyczny Viper (32-bit) nie zadziała, bo `audioserver` jest 
 
 **Włączony ma być tylko jeden** z trzech modułów Vipera (`zaqe_v4a_own`, `zaqe_v4a_classic`, `zaqe_v4a_2340`); pozostałym dodaj plik `disable` i zrestartuj. Sprawdzenie: `dumpsys media.audio_flinger | grep -i viper` pokazuje wersję sterownika (`[2.5.0.4]` albo `[2.3.4.0]`), a podczas odtwarzania musi być co najmniej „1 Effect Chains". Moduł pilnujący (`zaqe_modem_viper_keep`, v3) sam wybiera aplikację odpowiadającą włączonemu modułowi. Które brzmi najlepiej, to kwestia słuchu; to nie zostało zmierzone.
 
+> **⚠️ Wynik testu sterownika 2.3.4.0 (P30):** sterownik się ładuje (`ViPER4Android [2.3.4.0]`), ale **nie przetwarza dźwięku**: zarówno stara aplikacja (2.4.0.1), jak i 2.7.2.1 nie podpinają efektu do toru (0 „Effect Chains”), a „Driver status” pokazuje `NEON enabled: No`, `Status: Abnormal`, `Audio format: Unsupported`. Sterownik 2.5.0.4 (`zaqe_v4a_classic`) w tych samych warunkach daje `NEON: Yes`, `Status: Normal` i „1 Effect Chains”. Zalecany jest więc `zaqe_v4a_classic`; `zaqe_v4a_2340` zostaje jako materiał do dalszych prób (np. z innym buildem `libv4a_fx` z obsługą NEON na arm64).
+
 ### 🧪 Moduły: eksperyment z priorytetem miksera i logger (`zaqe_audio_rt.zip`, `zaqe_audio_logger.zip`)
 `zaqe_audio_rt.zip` (**eksperymentalny**) nadaje wątkom miksera `AudioOut_*` priorytet czasu rzeczywistego `SCHED_FIFO` 2 (co 30 s, bo wątki są tworzone na nowo). Uzasadnienie: patrz „Wątek miksera nie jest czasu rzeczywistego" wyżej. Wpływu na słuch nie zweryfikowałem; wyłączysz go plikiem `disable` i rebootem.
 
@@ -445,6 +447,8 @@ I had assumed the classic (32-bit) Viper could not work because `audioserver` is
 | `zaqe_v4a_2340.zip` | ViPER4Android 2.3.4.0 (from [Miyaku/mkv4a-old](https://www.github.com/Miyaku/mkv4a-old)) | `V4A_2.3.4.0_old.apk` (`com.vipercn.mokee.viper4android_v2`) |
 
 **Only one** of the three Viper modules should be enabled (`zaqe_v4a_own`, `zaqe_v4a_classic`, `zaqe_v4a_2340`); add a `disable` file to the others and reboot. To verify: `dumpsys media.audio_flinger | grep -i viper` shows the driver version (`[2.5.0.4]` or `[2.3.4.0]`), and during playback there must be at least "1 Effect Chains". The keepalive module (`zaqe_modem_viper_keep`, v3) picks the app that matches the enabled module by itself. Which one sounds best is a matter of ears; it was not measured.
+
+> **⚠️ Test result for the 2.3.4.0 driver (P30):** the driver loads (`ViPER4Android [2.3.4.0]`) but **does not process audio**: neither the old app (2.4.0.1) nor 2.7.2.1 attach the effect to the output (0 "Effect Chains"), and "Driver status" shows `NEON enabled: No`, `Status: Abnormal`, `Audio format: Unsupported`. The 2.5.0.4 driver (`zaqe_v4a_classic`) under the same conditions gives `NEON: Yes`, `Status: Normal` and "1 Effect Chains". So `zaqe_v4a_classic` is the recommended one; `zaqe_v4a_2340` stays as material for further attempts (e.g. a different `libv4a_fx` build with NEON detection that works on arm64).
 
 ### 🧪 Modules: mixer-priority experiment and logger (`zaqe_audio_rt.zip`, `zaqe_audio_logger.zip`)
 `zaqe_audio_rt.zip` (**experimental**) gives the `AudioOut_*` mixer threads real-time `SCHED_FIFO` priority 2 (re-applied every 30 s because the threads are recreated). Rationale: see "The mixer thread is not real-time" above. I have not verified the audible effect; disable it with a `disable` file and a reboot.
