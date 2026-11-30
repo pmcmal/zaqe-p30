@@ -28,6 +28,7 @@ Repozytorium modów dla odtwarzacza muzyki ZAQE P30 (DAP): root Magiskiem, napra
 - 🔢 Moduł: unikalny numer seryjny USB
 - 🔊 Gałka głośności, 🧰 tinymix, 🧠 swappiness, 🔎 DAC
 - 🧩 TWRP (recovery) dla P30
+- 🧭 Kompletny poradnik krok po kroku, 💡 wskazówki i odkrycia, 🌐 co jeszcze można wycisnąć
 - Moduły Magiska w tym repo
 
 ### Specyfikacja urządzenia
@@ -132,6 +133,74 @@ Działający TWRP 3.7.1 (Android 12), do pobrania w [Release](https://github.com
 - ⚠️ **Slot B jest pusty — nie ma slotu zapasowego.** Gdy urządzenie nie wstaje: wejście w BROM (brak klawiszy głośności; **Prev + Next przy wpinaniu USB**) i [mtkclient](https://github.com/bkerler/mtkclient): `mtk w boot_a <obraz>`. `fastboot boot` jest ignorowane przez ten bootloader.
 - Dlaczego to było trudne (skrót): MediaTekowy `lk` odrzuca obraz boot bez stopki AVB; keystore2 wymaga manifestu VINTF i zamontowanego `/vendor`; FBE wymaga keyringa `fscrypt` w sesji procesu `recovery`; po odszyfrowaniu TWRP przełącza USB na MTP i gadżet się rozpada; a normalny start Androida wymaga stockowego `init` w obrazie recovery-as-boot. Szczegóły i narzędzia: repo `twrp-zaqe-p30` (na razie prywatne).
 
+### 🧭 Kompletny poradnik krok po kroku (od zera do działającego zestawu)
+
+Kolejność ma znaczenie. Każdy krok sprawdzaj, zanim przejdziesz do następnego.
+
+**0. Przygotowanie (komputer)**
+1. Zainstaluj `adb` i `fastboot` (Android platform-tools). Na Windows sprawdź `adb devices`.
+2. Do trybu BROM (ratunek) potrzebujesz [mtkclient](https://github.com/bkerler/mtkclient) i sterownika UsbDk (po instalacji **zrestartuj komputer**).
+3. Na Windows `fastboot` bywa niewidoczny: sterownik WinUSB (Zadig) i wpis `DeviceInterfaceGUIDs` w rejestrze dla urządzenia rozwiązują problem.
+4. **Zrób pełną kopię zapasową przed czymkolwiek** (przez mtkclient w trybie BROM: `mtk r boot_a boot_a.bin`, `mtk rl <katalog>` dla wszystkich partycji). **Slot B jest pusty — nie ma slotu zapasowego**, więc ta kopia jest jedynym ratunkiem.
+
+**1. Odblokowanie bootloadera** — patrz sekcja „Odblokowanie bootloadera" wyżej (`fastboot flashing unlock`, potwierdzenie przyciskiem Wstecz, pierwszy start 2–5 minut). Czyści dane.
+
+**2. Root**
+1. Weź stockowy `boot.img` swojego firmware (albo zrzut z kopii: `boot_a.bin`).
+2. Wgraj go na urządzenie i spatchuj w aplikacji Magisk (Install → Select and Patch a File), albo użyj gotowego `patched_boot.zip` z tego repo (tylko dla **tego samego** buildu firmware).
+3. Wgraj: `adb reboot bootloader`, potem `fastboot flash boot_a boot_a_patched.img`, `fastboot reboot`.
+4. Sprawdź: `adb shell su -c id` powinno zwrócić `uid=0(root)`.
+
+**3. Moduły — instaluj w tej kolejności** (Magisk → Moduły → Zainstaluj z pamięci), na końcu jeden reboot:
+1. `zaqe_serial_persist.zip` (unikalny serial USB, ułatwia pracę z kilkoma urządzeniami).
+2. `zaqe_tinymix.zip` (narzędzie do wglądu w DAC).
+3. `zaqe_volume_fix.zip` (gałka steruje sprzętową głośnością ES9018; limit `MAX` w `/data/adb/zaqe_volume.conf`).
+4. `zaqe_v4a_own.zip`, **reboot**, potem `V4A_RE.apk` (Viper; nie instaluj `zaqe_direct_pcm_fix.zip`).
+5. `zaqe_swappiness_fix.zip`, `allapps_doze_whitelist.zip`, `zaqe_jitter_silencer.zip` (stabilność przy zgaszonym ekranie).
+6. `zaqe_modem_viper_keep.zip` (wyłączenie pętli modemu i pilnowanie Vipera).
+7. Opcjonalnie: `zaqe_audio_rt.zip` (eksperyment, patrz niżej) i `zaqe_audio_logger.zip` (tylko pomiar, nic nie zmienia).
+
+**4. Weryfikacja (wszystko po `adb shell su -c "..."`)**
+- Modem zatrzymany: `getprop init.svc.ccci_mdinit` → `stopped`, a w `dmesg` nie przybywa `MD exception`.
+- Viper żyje: `pidof com.wstxda.viper4android`.
+- Efekt aktywny podczas grania: `dumpsys media.audio_flinger | grep "Effect Chains"` — liczba łańcuchów większa od zera oznacza, że efekt jest podpięty do sesji. W moim teście zdalnym (bez słuchawek, AIMP/Onkyo) widziałem 0 łańcuchów; nie rozstrzygnąłem, czy to norma dla tego sposobu uruchomienia, czy realny brak efektu, więc **sprawdź na słuchawkach, na słuch**.
+- Głośność sprzętowa DAC: `tinymix -D 0 get "ES9018 Headphone Volume"`.
+- Underruny (trzaski): `dumpsys media.audio_flinger`, sekcja `AudioOut_D`, liczniki `underruns=` i `raw underrun counters`.
+
+**5. Gdy coś pójdzie źle**
+- Moduł przeszkadza: `touch /data/adb/modules/<id>/disable` (przez `adb shell su -c`) i reboot; albo wyłącz go w aplikacji Magisk.
+- Urządzenie nie wstaje: BROM (Prev + Next podczas wpinania USB), potem `mtk w boot_a boot_a.bin` z kopii zapasowej.
+
+### 💡 Wskazówki i odkrycia (rzeczy, które nie są oczywiste)
+
+- **Modem w pętli.** Urządzenie nie ma SIM, a modem MD1 co ok. 15 s wpada w wyjątek i jest resetowany (`RILMUXD`, `ccci_mdinit`). To wybudza CPU. Zatrzymanie usług modemu (moduł `zaqe_modem_viper_keep`) kończy pętlę; po zatrzymaniu `vendor.mtk.md1.status` zostaje na `exception`, ale nic go już nie resetuje.
+- **MTK blokuje start procesów przez broadcast.** W logu: `suppress to start process of staticReceiver`. Gdy Android zabije aplikację Viper4Android („empty for …s"), zwykły broadcast jej nie wznowi; pomaga dopiero start aktywności (i powrót przyciskiem Wstecz).
+- **Bez Vipera głośność skacze.** Viper ma preamp i limiter; gdy efekt się odłączy, sygnał idzie surowy i jest głośniejszy. Trzymaj głośność nisko na słuchawkach, dopóki nie masz pewności, że efekt działa.
+- **`loadavg` ok. 13 przy bezczynnym systemie to nie jest obciążenie.** `top` pokazuje wtedy ok. 770% bezczynności z 800%. To najpewniej wątki jądra w stanie D, które liczą się do średniej. Do oceny obciążenia używaj `top` i `/proc/pressure/*`.
+- **Mały bufor miksera.** Główny wątek miksera `AudioOut_D` (48 kHz) ma bufor HAL 256 ramek (ok. 5 ms). To niski latency, ale mała tolerancja na spóźnienia.
+- **Wątek miksera nie jest czasu rzeczywistego.** `AudioOut_D` działa jako zwykły wątek CFS (`SCHED_OTHER`, nice −19), a tylko `FastMixer` i `writer` w HAL mają `SCHED_FIFO` (prio 3). Pod obciążeniem CPU mikser może się spóźnić. Moduł `zaqe_audio_rt` nadaje `AudioOut_*` `SCHED_FIFO` prio 2 (eksperyment; efekt na słuch nieweryfikowany). Składnia toybox to `chrt -f -p PID PRIO`.
+- **Polityka audio.** `audio_policy_configuration.xml` deklaruje PCM do 192 kHz i `AUDIO_FORMAT_DSD_PCM` dla 88,2/176,4/352,8 kHz, ale HAL nie ma obsługi DSD (patrz niżej). Nie zakładaj, że to, co jest w XML, działa.
+- **ES9018** jest zasilany tylko podczas odtwarzania; zapis do `/proc/es9018*` powoduje panic jądra.
+- **Pomiar zamiast zgadywania.** Moduł `zaqe_audio_logger` zapisuje co 20 s podczas grania (co 5 min w bezczynności) do `/data/local/tmp/zaqe_audio.log` underruny, obciążenie, częstotliwości CPU, temperaturę, pamięć/swap, stan Vipera i stan ekranu, a do `/data/local/tmp/zaqe_events.log` ostrzeżenia audio, zabijanie procesów i lmkd. Pobierz: `adb pull /data/local/tmp/zaqe_audio.log`.
+- **Dwa urządzenia MTK naraz** mają w fastboot ten sam serial `0123456789ABCDEF`; odepnij jedno, zanim wgrasz cokolwiek drugiemu.
+- **Pierwszy start po odblokowaniu** i każdy start pokazują ekran `orange state` (ok. 5 s opóźnienia w `lk`). Usunięcie tego opóźnienia wymaga patchowania `lk` przez BROM i jest ryzykowne — nie zrobione.
+
+### 🌐 Co jeszcze można wycisnąć (z przeglądu sieci, nieprzetestowane na P30)
+
+Poniższe pochodzi z opisów autorów modułów; **nie testowałem ich na tym urządzeniu**, więc traktuj to jako listę pomysłów, nie rekomendacje.
+- [Audio misc settings](https://github.com/Magisk-Modules-Alt-Repo/audio-misc-settings) — podnosi jakość resamplera AudioFlinger i wyłącza framework efektów. ⚠️ Wyłączenie frameworka efektów **psuje Viper4Android**, więc ten moduł się z nim wyklucza.
+- [Audio jitter silencer](https://github.com/yzyhk904/audio-jitter-silencer) — podnosi priorytet audioservera (SCHED_FIFO) i dostraja bufory. Nasz `zaqe_jitter_silencer` robi tylko część (wyłącza adaptacje systemowe); pełnego modułu nie sprawdzałem pod kątem zgodności z P30.
+- [Hi-Res Audio](https://awesome.ecosyste.ms/projects/github.com%2Fadivenxnataly%2Fhi-resaudio) (MediaTek) — edytuje politykę audio, żeby odblokować do 32 bit/192 kHz. P30 już deklaruje PCM do 192 kHz, więc zysk jest wątpliwy.
+- [USB Samplerate Unlocker](https://magisk-web.pages.dev/modules/usb-samplerate-unlocker/) i [Audio samplerate changer](https://magisk-web.pages.dev/modules/audio-samplerate-changer) — dla zewnętrznego DAC USB, nie dla wbudowanego ES9018.
+- Moduły „performance" ([Uperf](https://ximitime.com/double-your-android-gaming-performance-with-the-uperf-module-5942/), [PerfMTK](https://awesome.ecosyste.ms/projects/github.com%2FJUANIMAN%2FPerfMTK), [LKT](https://www.github.com/korom42/legendary_kernel_tweaks)) — pod gry/CPU; PerfMTK celuje w układy z GPU Mali, a P35 ma PowerVR, więc może nie pasować. Dla dźwięku nie ma dowodu na korzyść.
+- Dokumentacja AOSP o [przyczynach opóźnień i underrunów](https://source.android.com/docs/core/audio/latency/contrib) potwierdza, że przyczyny to m.in. planowanie CFS, wątki czasu rzeczywistego, długie obsługi przerwań i oszczędzanie energii; większe bufory pomagają kosztem opóźnienia.
+- Bit-perfect z [preferred mixer attributes](https://source.android.com/docs/core/audio/preferred-mixer-attr) wymaga wsparcia HAL (AIDL) i dotyczy głównie USB — nie wbudowanej ścieżki P30 (Android 12).
+
+### 🧪 Moduły: eksperyment z priorytetem miksera i logger (`zaqe_audio_rt.zip`, `zaqe_audio_logger.zip`)
+`zaqe_audio_rt.zip` (**eksperymentalny**) nadaje wątkom miksera `AudioOut_*` priorytet czasu rzeczywistego `SCHED_FIFO` 2 (co 30 s, bo wątki są tworzone na nowo). Uzasadnienie: patrz „Wątek miksera nie jest czasu rzeczywistego" wyżej. Wpływu na słuch nie zweryfikowałem; wyłączysz go plikiem `disable` i rebootem.
+
+`zaqe_audio_logger.zip` jest **wyłącznie diagnostyczny** — niczego nie zmienia, tylko zapisuje pomiary do `/data/local/tmp/zaqe_audio.log` i `zaqe_events.log` (opis w „Wskazówkach i odkryciach").
+
 ### Moduły Magiska w tym repo
 | Plik | Co robi |
 |---|---|
@@ -144,6 +213,8 @@ Działający TWRP 3.7.1 (Android 12), do pobrania w [Release](https://github.com
 | `allapps_doze_whitelist.zip` | Whitelistuje wszystkie aplikacje użytkownika z Doze/tła przy każdym boocie |
 | `zaqe_jitter_silencer.zip` | Wyłącza adaptive battery / adaptive charging / adaptive connectivity / Wi-Fi suspend przy każdym boocie (mniej jittera audio; własny, nieinteraktywny odpowiednik modułu z G88) |
 | `zaqe_modem_viper_keep.zip` | Zatrzymuje pętlę resetów modemu (brak SIM) i pilnuje procesu Viper4Android (wznawia po zabiciu, wyłącza z oszczędzania) |
+| `zaqe_audio_rt.zip` | 🧪 Eksperyment: priorytet czasu rzeczywistego (`SCHED_FIFO` 2) dla wątków miksera `AudioOut_*` |
+| `zaqe_audio_logger.zip` | Tylko diagnostyka: co 20 s podczas grania loguje underruny, obciążenie, CPU, temperaturę, pamięć i stan Vipera |
 | `V4A_RE.apk` | Aplikacja ViPER4Android RE 8.0 (`com.wstxda.viper4android`, UI/sterowanie efektem) — musi pasować do `zaqe_v4a_own.zip` v2 |
 | `patched_boot.zip` | `boot_a_patched.img` — boot spatchowany Magiskiem (Android 12, stock P30, 4 GB). Pasuje tylko do tego samego buildu firmware; flash: `fastboot flash boot_a boot_a_patched.img` |
 
@@ -267,6 +338,74 @@ A working TWRP 3.7.1 (Android 12), downloadable from the [Release](https://githu
 - ⚠️ **Slot B is empty — there is no fallback slot.** If the device does not boot: enter BROM (no volume keys; **Prev + Next while plugging USB**) and use [mtkclient](https://github.com/bkerler/mtkclient): `mtk w boot_a <image>`. `fastboot boot` is ignored by this bootloader.
 - Why it was hard (short): the MediaTek `lk` rejects a boot image without an AVB footer; keystore2 needs a VINTF manifest and a mounted `/vendor`; FBE needs the `fscrypt` keyring in the `recovery` process session; after decrypting, TWRP switches USB to MTP and the gadget collapses; and a normal Android boot needs the stock `init` in a recovery-as-boot image. Details and tools: the `twrp-zaqe-p30` repo (private for now).
 
+### 🧭 Complete step-by-step guide (from zero to a working setup)
+
+Order matters. Verify each step before moving on.
+
+**0. Preparation (PC)**
+1. Install `adb` and `fastboot` (Android platform-tools). On Windows check `adb devices`.
+2. For BROM mode (rescue) you need [mtkclient](https://github.com/bkerler/mtkclient) and the UsbDk driver (**restart the PC** after installing it).
+3. On Windows `fastboot` can be invisible: a WinUSB driver (Zadig) plus a `DeviceInterfaceGUIDs` registry entry for the device fixes it.
+4. **Make a full backup before anything else** (via mtkclient in BROM mode: `mtk r boot_a boot_a.bin`, `mtk rl <dir>` for all partitions). **Slot B is empty — there is no fallback slot**, so this backup is your only rescue.
+
+**1. Unlock the bootloader** — see "Unlocking the bootloader" above (`fastboot flashing unlock`, confirm with the Back button, first boot takes 2–5 minutes). It wipes the data.
+
+**2. Root**
+1. Take the stock `boot.img` of your firmware (or the dump from your backup: `boot_a.bin`).
+2. Put it on the device and patch it in the Magisk app (Install → Select and Patch a File), or use the ready `patched_boot.zip` from this repo (only for the **same** firmware build).
+3. Flash: `adb reboot bootloader`, then `fastboot flash boot_a boot_a_patched.img`, `fastboot reboot`.
+4. Check: `adb shell su -c id` should return `uid=0(root)`.
+
+**3. Modules — install in this order** (Magisk → Modules → Install from storage), one reboot at the end:
+1. `zaqe_serial_persist.zip` (unique USB serial, handy with several devices).
+2. `zaqe_tinymix.zip` (tool to inspect the DAC).
+3. `zaqe_volume_fix.zip` (the knob drives the ES9018 hardware volume; cap `MAX` in `/data/adb/zaqe_volume.conf`).
+4. `zaqe_v4a_own.zip`, **reboot**, then `V4A_RE.apk` (Viper; do not install `zaqe_direct_pcm_fix.zip`).
+5. `zaqe_swappiness_fix.zip`, `allapps_doze_whitelist.zip`, `zaqe_jitter_silencer.zip` (stability with the screen off).
+6. `zaqe_modem_viper_keep.zip` (stops the modem loop and keeps Viper alive).
+7. Optional: `zaqe_audio_rt.zip` (experiment, see below) and `zaqe_audio_logger.zip` (measurement only, changes nothing).
+
+**4. Verification (everything through `adb shell su -c "..."`)**
+- Modem stopped: `getprop init.svc.ccci_mdinit` → `stopped`, and `dmesg` no longer collects `MD exception` lines.
+- Viper alive: `pidof com.wstxda.viper4android`.
+- Effect active while playing: `dumpsys media.audio_flinger | grep "Effect Chains"` — a non-zero chain count means the effect is attached to the session. In my remote test (no headphones, AIMP/Onkyo) I saw 0 chains; I did not settle whether that is normal for that way of starting playback or a real absence of the effect, so **verify with headphones, by ear**.
+- DAC hardware volume: `tinymix -D 0 get "ES9018 Headphone Volume"`.
+- Underruns (crackles): `dumpsys media.audio_flinger`, the `AudioOut_D` section, the `underruns=` and `raw underrun counters` lines.
+
+**5. When something goes wrong**
+- A module gets in the way: `touch /data/adb/modules/<id>/disable` (via `adb shell su -c`) and reboot; or disable it in the Magisk app.
+- The device does not boot: BROM (Prev + Next while plugging in USB), then `mtk w boot_a boot_a.bin` from your backup.
+
+### 💡 Tips and findings (things that are not obvious)
+
+- **Modem in a loop.** The device has no SIM, yet the MD1 modem crashes and is reset every ~15 s (`RILMUXD`, `ccci_mdinit`). That wakes the CPU. Stopping the modem services (module `zaqe_modem_viper_keep`) ends the loop; afterwards `vendor.mtk.md1.status` stays at `exception` but nothing resets it any more.
+- **MTK blocks process starts by broadcast.** In the log: `suppress to start process of staticReceiver`. When Android kills the Viper4Android app ("empty for …s"), a plain broadcast will not bring it back; only starting an activity (and pressing Back) does.
+- **Without Viper the volume jumps.** Viper has a preamp and a limiter; when the effect detaches, the signal goes through raw and is louder. Keep the headphone volume low until you are sure the effect works.
+- **`loadavg` around 13 on an idle system is not load.** `top` then shows about 770% idle out of 800%. Most likely kernel threads in D state that count toward the average. Use `top` and `/proc/pressure/*` to judge load.
+- **Small mixer buffer.** The main mixer thread `AudioOut_D` (48 kHz) has a 256-frame HAL buffer (about 5 ms). Low latency, but little tolerance for lateness.
+- **The mixer thread is not real-time.** `AudioOut_D` runs as a normal CFS thread (`SCHED_OTHER`, nice −19); only `FastMixer` and the HAL `writer` are `SCHED_FIFO` (prio 3). Under CPU load the mixer can be late. The `zaqe_audio_rt` module gives `AudioOut_*` `SCHED_FIFO` prio 2 (experiment; the audible effect is unverified). The toybox syntax is `chrt -f -p PID PRIO`.
+- **Audio policy.** `audio_policy_configuration.xml` declares PCM up to 192 kHz and `AUDIO_FORMAT_DSD_PCM` for 88.2/176.4/352.8 kHz, but the HAL has no DSD handling (see below). Do not assume that what is in the XML works.
+- **ES9018** is powered only during playback; writing to `/proc/es9018*` panics the kernel.
+- **Measure instead of guessing.** The `zaqe_audio_logger` module writes every 20 s while playing (every 5 min when idle) to `/data/local/tmp/zaqe_audio.log`: underruns, load, CPU frequencies, temperature, memory/swap, Viper state and screen state; and to `/data/local/tmp/zaqe_events.log`: audio warnings, process kills and lmkd. Pull it with `adb pull /data/local/tmp/zaqe_audio.log`.
+- **Two MTK devices at once** share the fastboot serial `0123456789ABCDEF`; unplug one before flashing the other.
+- **The first boot after unlocking** and every boot show the `orange state` screen (about 5 s delay in `lk`). Removing that delay requires patching `lk` via BROM and is risky — not done.
+
+### 🌐 What else could be squeezed out (from a web survey, not tested on the P30)
+
+The following comes from the module authors' own descriptions; **I did not test them on this device**, so treat it as a list of ideas, not recommendations.
+- [Audio misc settings](https://github.com/Magisk-Modules-Alt-Repo/audio-misc-settings) — raises the AudioFlinger resampler quality and disables the effects framework. ⚠️ Disabling the effects framework **breaks Viper4Android**, so this module excludes it.
+- [Audio jitter silencer](https://github.com/yzyhk904/audio-jitter-silencer) — raises audioserver's priority (SCHED_FIFO) and tunes buffers. Our `zaqe_jitter_silencer` only does part of it (turns off system adaptations); I did not check the full module for P30 compatibility.
+- [Hi-Res Audio](https://awesome.ecosyste.ms/projects/github.com%2Fadivenxnataly%2Fhi-resaudio) (MediaTek) — edits the audio policy to unlock up to 32-bit/192 kHz. The P30 already declares PCM up to 192 kHz, so the gain is doubtful.
+- [USB Samplerate Unlocker](https://magisk-web.pages.dev/modules/usb-samplerate-unlocker/) and [Audio samplerate changer](https://magisk-web.pages.dev/modules/audio-samplerate-changer) — for an external USB DAC, not the built-in ES9018.
+- "Performance" modules ([Uperf](https://ximitime.com/double-your-android-gaming-performance-with-the-uperf-module-5942/), [PerfMTK](https://awesome.ecosyste.ms/projects/github.com%2FJUANIMAN%2FPerfMTK), [LKT](https://www.github.com/korom42/legendary_kernel_tweaks)) — aimed at games/CPU; PerfMTK targets Mali GPUs while the P35 has a PowerVR, so it may not fit. There is no evidence of a benefit for audio.
+- AOSP documentation on the [causes of latency and underruns](https://source.android.com/docs/core/audio/latency/contrib) confirms the causes include CFS scheduling, real-time threads, long interrupt handlers and power management; bigger buffers help at the cost of latency.
+- Bit-perfect via [preferred mixer attributes](https://source.android.com/docs/core/audio/preferred-mixer-attr) needs HAL (AIDL) support and mainly applies to USB — not the P30's built-in path (Android 12).
+
+### 🧪 Modules: mixer-priority experiment and logger (`zaqe_audio_rt.zip`, `zaqe_audio_logger.zip`)
+`zaqe_audio_rt.zip` (**experimental**) gives the `AudioOut_*` mixer threads real-time `SCHED_FIFO` priority 2 (re-applied every 30 s because the threads are recreated). Rationale: see "The mixer thread is not real-time" above. I have not verified the audible effect; disable it with a `disable` file and a reboot.
+
+`zaqe_audio_logger.zip` is **diagnostic only** — it changes nothing, it just writes measurements to `/data/local/tmp/zaqe_audio.log` and `zaqe_events.log` (described in "Tips and findings").
+
 ### Magisk modules in this repo
 | File | What it does |
 |---|---|
@@ -279,6 +418,8 @@ A working TWRP 3.7.1 (Android 12), downloadable from the [Release](https://githu
 | `allapps_doze_whitelist.zip` | Whitelists every user app from Doze/background throttling on every boot |
 | `zaqe_jitter_silencer.zip` | Turns off adaptive battery / adaptive charging / adaptive connectivity / Wi-Fi suspend on every boot (less audio jitter; own non-interactive equivalent of the G88 module) |
 | `zaqe_modem_viper_keep.zip` | Stops the modem reset loop (no SIM) and keeps the Viper4Android process alive (restarts it after a kill, exempts it from standby) |
+| `zaqe_audio_rt.zip` | 🧪 Experiment: real-time priority (`SCHED_FIFO` 2) for the `AudioOut_*` mixer threads |
+| `zaqe_audio_logger.zip` | Diagnostics only: every 20 s while playing it logs underruns, load, CPU, temperature, memory and Viper state |
 | `V4A_RE.apk` | The ViPER4Android RE 8.0 app (`com.wstxda.viper4android`, UI/control for the effect) — must match `zaqe_v4a_own.zip` v2 |
 | `patched_boot.zip` | `boot_a_patched.img` — Magisk-patched boot (Android 12, stock P30, 4 GB). Only fits the same firmware build; flash with `fastboot flash boot_a boot_a_patched.img` |
 
