@@ -220,6 +220,16 @@ Zakładałem, że klasyczny Viper (32-bit) nie zadziała, bo `audioserver` jest 
 
 > **⚠️ Wynik testu sterownika 2.3.4.0 (P30):** sterownik się ładuje (`ViPER4Android [2.3.4.0]`), ale **nie przetwarza dźwięku**: zarówno stara aplikacja (2.4.0.1), jak i 2.7.2.1 nie podpinają efektu do toru (0 „Effect Chains”), a „Driver status” pokazuje `NEON enabled: No`, `Status: Abnormal`, `Audio format: Unsupported`. Sterownik 2.5.0.4 (`zaqe_v4a_classic`) w tych samych warunkach daje `NEON: Yes`, `Status: Normal` i „1 Effect Chains”. Zalecany jest więc `zaqe_v4a_classic`; `zaqe_v4a_2340` zostaje jako materiał do dalszych prób (np. z innym buildem `libv4a_fx` z obsługą NEON na arm64).
 
+### 🔊 Dolby Atmos jako alternatywa dla Vipera (`dolby/build_zaqe_dolby.py`)
+Dolby Atmos (DAX 1.9.3, biblioteki 32-bit) **działa na P30**, bo HAL efektów jest 32-bitowy. Ze względów licencyjnych **bloby Dolby nie są w tym repo**: skrypt `dolby/build_zaqe_dolby.py` pobiera je z publicznego modułu [reiryuki/Dolby-Atmos-Material-Design-Magisk-Module](https://github.com/reiryuki/Dolby-Atmos-Material-Design-Magisk-Module) i składa `zaqe_dolby.zip` na Twoim komputerze (Python 3 i internet, bez dodatkowych pakietów): `python dolby/build_zaqe_dolby.py`.
+1. Wgraj `zaqe_dolby.zip` w Magisku i zrestartuj. Moduł rejestruje efekt `dlb_atmos` w `audio_effects.xml`, sam instaluje aplikację Atmos (`com.atmos`) i wyłącza ograniczenie hidden API (`hidden_api_policy=0`), bez którego aplikacja wywala się przy starcie.
+2. W aplikacji Dolby Atmos wybierz profil **Music** i włącz efekt. Weryfikacja: `dumpsys media.audio_flinger | grep -i dlb` pokazuje bibliotekę, a podczas grania „1 Effect Chains".
+3. Odinstalowanie modułu cofa ustawienia hidden API i usuwa aplikację.
+
+**Dolby albo Viper, nie oba naraz.** Moduły `zaqe_dolby`, `zaqe_v4a_classic` i `zaqe_v4a_own` zapisują własną wersję `audio_effects.xml`, więc działa tylko ostatnio zamontowana; dwa efekty jednocześnie dają też podwójne przetwarzanie i więcej CPU, więc nie jest to zalecane. Przełączanie: dodaj plik `disable` w katalogu modułu, którego nie chcesz, i zrestartuj. Wersja Vipera, która działa: `zaqe_v4a_classic.zip` + `V4A_classic_2.7.2.1.apk` (w aplikacji włącz **Legacy mode**, bez niego efekt nie podpina się do odtwarzaczy, które nie zgłaszają sesji, np. Onkyo). W moich odsłuchach Dolby brzmiał lepiej niż Viper 2.7.2.1, ale to subiektywna ocena jednego użytkownika.
+
+Znane ograniczenia: foobar2000 w trybie AAudio/direct omija mikser (bit-perfect), więc żaden z tych efektów tam nie zadziała; starsze aplikacje Vipera (2.3–2.5) nie przetwarzają dźwięku na Androidzie 12; podczas przyciemniania ekranu zegar CPU potrafi chwilowo spaść (ok. 1,05 GHz), co może powodować krótkie przycięcia niezależnie od efektu.
+
 ### 🧪 Moduły: eksperyment z priorytetem miksera i logger (`zaqe_audio_rt.zip`, `zaqe_audio_logger.zip`)
 `zaqe_audio_rt.zip` (**eksperymentalny**) nadaje wątkom miksera `AudioOut_*` priorytet czasu rzeczywistego `SCHED_FIFO` 2 (co 30 s, bo wątki są tworzone na nowo). Uzasadnienie: patrz „Wątek miksera nie jest czasu rzeczywistego" wyżej. Wpływu na słuch nie zweryfikowałem; wyłączysz go plikiem `disable` i rebootem.
 
@@ -232,6 +242,7 @@ Zakładałem, że klasyczny Viper (32-bit) nie zadziała, bo `audioserver` jest 
 | `zaqe_v4a_own.zip` | Rejestruje silnik DSP ViPER4Android RE 8.0 w `audio_effects.xml` (v2; własny instalator, bez MMT Extended) |
 | `zaqe_v4a_classic.zip` | Rejestruje starszy 32-bitowy sterownik ViPER4Android FX 2.7.2.1 (2.5.0.4); zamiast `zaqe_v4a_own` |
 | `zaqe_v4a_2340.zip` | Rejestruje sterownik ViPER4Android 2.3.4.0; zamiast pozostałych modułów Vipera |
+| `dolby/build_zaqe_dolby.py` | Skrypt budujący `zaqe_dolby.zip` (Dolby Atmos) z blobów pobranych z publicznego modułu; bez blobów w repo |
 | `zaqe_volume_fix.zip` | Gałka/klawisze sterują sprzętową głośnością ES9018 (limit `MAX` w `/data/adb/zaqe_volume.conf`) |
 | `zaqe_tinymix.zip` | Dodaje narzędzie `tinymix` (arm64, BSD) |
 | `zaqe_swappiness_fix.zip` | Swappiness grup pamięci (system 40, aplikacje 50) i `system_server`/`surfaceflinger` w grupie `system` |
@@ -450,6 +461,16 @@ I had assumed the classic (32-bit) Viper could not work because `audioserver` is
 
 > **⚠️ Test result for the 2.3.4.0 driver (P30):** the driver loads (`ViPER4Android [2.3.4.0]`) but **does not process audio**: neither the old app (2.4.0.1) nor 2.7.2.1 attach the effect to the output (0 "Effect Chains"), and "Driver status" shows `NEON enabled: No`, `Status: Abnormal`, `Audio format: Unsupported`. The 2.5.0.4 driver (`zaqe_v4a_classic`) under the same conditions gives `NEON: Yes`, `Status: Normal` and "1 Effect Chains". So `zaqe_v4a_classic` is the recommended one; `zaqe_v4a_2340` stays as material for further attempts (e.g. a different `libv4a_fx` build with NEON detection that works on arm64).
 
+### 🔊 Dolby Atmos as an alternative to Viper (`dolby/build_zaqe_dolby.py`)
+Dolby Atmos (DAX 1.9.3, 32-bit libraries) **works on the P30** because the effects HAL is 32-bit. For licensing reasons **the Dolby blobs are not in this repo**: the script `dolby/build_zaqe_dolby.py` downloads them from the public module [reiryuki/Dolby-Atmos-Material-Design-Magisk-Module](https://github.com/reiryuki/Dolby-Atmos-Material-Design-Magisk-Module) and assembles `zaqe_dolby.zip` on your computer (Python 3 and internet, no extra packages): `python dolby/build_zaqe_dolby.py`.
+1. Flash `zaqe_dolby.zip` in Magisk and reboot. The module registers the `dlb_atmos` effect in `audio_effects.xml`, installs the Atmos app (`com.atmos`) by itself and lifts the hidden-API restriction (`hidden_api_policy=0`) without which the app crashes at start.
+2. In the Dolby Atmos app select the **Music** profile and enable the effect. Verification: `dumpsys media.audio_flinger | grep -i dlb` shows the library, and during playback there is "1 Effect Chains".
+3. Removing the module reverts the hidden-API settings and uninstalls the app.
+
+**Dolby or Viper, not both.** The modules `zaqe_dolby`, `zaqe_v4a_classic` and `zaqe_v4a_own` each ship their own `audio_effects.xml`, so only the one mounted last is used; two effects at once also means double processing and more CPU, so it is not recommended. To switch, add a `disable` file to the module directory you do not want and reboot. The Viper setup that works: `zaqe_v4a_classic.zip` + `V4A_classic_2.7.2.1.apk` (enable **Legacy mode** in the app; without it the effect does not attach to players that do not announce their audio session, e.g. Onkyo). In my listening Dolby sounded better than Viper 2.7.2.1, but that is one user's subjective opinion.
+
+Known limitations: foobar2000 in AAudio/direct mode bypasses the mixer (bit-perfect), so none of these effects work there; older Viper apps (2.3–2.5) do not process audio on Android 12; when the screen dims the CPU clock can drop briefly (about 1.05 GHz), which may cause short glitches regardless of the effect.
+
 ### 🧪 Modules: mixer-priority experiment and logger (`zaqe_audio_rt.zip`, `zaqe_audio_logger.zip`)
 `zaqe_audio_rt.zip` (**experimental**) gives the `AudioOut_*` mixer threads real-time `SCHED_FIFO` priority 2 (re-applied every 30 s because the threads are recreated). Rationale: see "The mixer thread is not real-time" above. I have not verified the audible effect; disable it with a `disable` file and a reboot.
 
@@ -462,6 +483,7 @@ I had assumed the classic (32-bit) Viper could not work because `audioserver` is
 | `zaqe_v4a_own.zip` | Registers the ViPER4Android RE 8.0 DSP engine in `audio_effects.xml` (v2; own installer, no MMT Extended) |
 | `zaqe_v4a_classic.zip` | Registers the older 32-bit ViPER4Android FX 2.7.2.1 driver (2.5.0.4); instead of `zaqe_v4a_own` |
 | `zaqe_v4a_2340.zip` | Registers the ViPER4Android 2.3.4.0 driver; instead of the other Viper modules |
+| `dolby/build_zaqe_dolby.py` | Script that builds `zaqe_dolby.zip` (Dolby Atmos) from blobs downloaded from the public module; no blobs in the repo |
 | `zaqe_volume_fix.zip` | Knob/keys drive the ES9018 hardware volume (`MAX` cap in `/data/adb/zaqe_volume.conf`) |
 | `zaqe_tinymix.zip` | Adds the `tinymix` tool (arm64, BSD) |
 | `zaqe_swappiness_fix.zip` | Memory-cgroup swappiness (system 40, apps 50) and `system_server`/`surfaceflinger` kept in the `system` group |
