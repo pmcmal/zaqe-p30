@@ -222,7 +222,8 @@ Instalacja modułów: Magisk → Moduły → Zainstaluj z pamięci → wybierz p
 
 ---
 
-> [!TIP]
+> **💡 Tip**
+>
 > ☕ Jeśli pomogłem, postaw mi kawę, poświęciłem na to kilka wieczorów :) https://tipped.pl/pmcmalec
 
 ---
@@ -427,7 +428,8 @@ Install modules: Magisk → Modules → Install from storage → pick the `.zip`
 
 ---
 
-> [!TIP]
+> **💡 Tip**
+>
 > ☕ If I helped, give me a tip, I spent several evenings on it :) https://tipped.pl/pmcmalec
 
 ---
