@@ -114,10 +114,17 @@ Statyczny build `tinymix` (TinyALSA, BSD) dla arm64 w `/system/bin`. Przydaje si
 ### 🧠 Moduł: swappiness (`zaqe_swappiness_fix.zip`)
 Ustawia swappiness grup pamięci (system 40, aplikacje 50) i utrzymuje `system_server`, `surfaceflinger` i composer w grupie `system`, żeby rdzeń systemu nie był zrzucany do swapu przed aplikacjami.
 
+### 📵 Moduł: wyłączenie modemu + pilnowanie Vipera (`zaqe_modem_viper_keep.zip`)
+P30 nie ma karty SIM ani działającego modemu, a modem (MD1) w pętli wpada w wyjątek i jest resetowany co ok. 15 s (`ccci_mdinit` / `gsm0710muxd`), co wybudza CPU i może powodować przycięcia dźwięku. Moduł po starcie systemu zatrzymuje te usługi (`gsm0710muxd`, `ccci_mdinit`, `ccci_rpcd`, `volte_md_status`).
+
+Drugi problem: gdy Android zabije aplikację Viper4Android (jako „pustą"), MTK blokuje start jej procesu przez broadcast (`suppress to start process of staticReceiver`), więc efekt znika, a głośność nagle rośnie (znika preamp/limiter Vipera). Moduł wyłącza aplikację z ograniczeń oszczędzania, ustawia jej niski `oom_score_adj` i co 20 s sprawdza, czy proces żyje — jeśli nie, uruchamia go ponownie (start aktywności i powrót). Odwracalny: `touch /data/adb/modules/zaqe_modem_viper_keep/disable`.
+
 ### 🔎 DAC ES9018 — co wiadomo
 - DAC jest zasilany tylko podczas odtwarzania: jądro zlicza aktywne strumienie i wyłącza go ok. minutę po zatrzymaniu (zgodne z błędami I2C `-121` przy zgaszonym DAC).
 - Kontrolki ALSA: `ES9018 Headphone Volume`, `Set_Gain_Control` (LOW/HIGH), `Es9018 CLK Divider`, `Set_HIFI_es9018_State`. **Brak kontrolki filtra cyfrowego.**
 - ⚠️ **Nie zapisuj do `/proc/es9018*`** — zapis wywołuje panic jądra (`sscanf` na wskaźniku użytkownika) i restart urządzenia.
+
+**DSD:** natywne DSD256 nie jest możliwe. SoC MT6765 wyprowadza do ES9018 tylko PCM przez I2S, a HAL audio zna tylko nazwy formatów `AUDIO_FORMAT_DSD`/`DSD_PCM` (z parsera XML polityki audio), bez żadnej obsługi DSD; tryb HiFi (bufory SRAM) ma stałe tylko do 192 kHz. DoP wymaga nośnika PCM: DSD64 = 176,4 kHz (w zasięgu), DSD128 = 352,8 kHz i DSD256 = 705,6 kHz (poza zasięgiem). Wniosek z analizy statycznej HAL i polityki audio, bez testu odtwarzania.
 
 ### 🧩 TWRP (recovery) dla P30
 Działający TWRP 3.7.1 (Android 12), do pobrania w [Release](https://github.com/pmcmal/zaqe-p30/releases/tag/twrp-p30) (`twrp_p30.zip`, dwa obrazy: bez roota i z Magiskiem 30.7). Działa: GUI, dotyk, ADB, `super`, **`/data` z FBE (bez hasła)**, *Reboot → System*. Nie działa: MTP (tylko ADB).
@@ -136,6 +143,7 @@ Działający TWRP 3.7.1 (Android 12), do pobrania w [Release](https://github.com
 | `zaqe_serial_persist.zip` | Ustawia unikalny numer seryjny USB przy każdym boocie |
 | `allapps_doze_whitelist.zip` | Whitelistuje wszystkie aplikacje użytkownika z Doze/tła przy każdym boocie |
 | `zaqe_jitter_silencer.zip` | Wyłącza adaptive battery / adaptive charging / adaptive connectivity / Wi-Fi suspend przy każdym boocie (mniej jittera audio; własny, nieinteraktywny odpowiednik modułu z G88) |
+| `zaqe_modem_viper_keep.zip` | Zatrzymuje pętlę resetów modemu (brak SIM) i pilnuje procesu Viper4Android (wznawia po zabiciu, wyłącza z oszczędzania) |
 | `V4A_RE.apk` | Aplikacja ViPER4Android RE 8.0 (`com.wstxda.viper4android`, UI/sterowanie efektem) — musi pasować do `zaqe_v4a_own.zip` v2 |
 | `patched_boot.zip` | `boot_a_patched.img` — boot spatchowany Magiskiem (Android 12, stock P30, 4 GB). Pasuje tylko do tego samego buildu firmware; flash: `fastboot flash boot_a boot_a_patched.img` |
 
@@ -241,10 +249,17 @@ A static arm64 build of `tinymix` (TinyALSA, BSD) in `/system/bin`. Handy for in
 ### 🧠 Module: swappiness (`zaqe_swappiness_fix.zip`)
 Sets the memory-cgroup swappiness (system 40, apps 50) and keeps `system_server`, `surfaceflinger` and the composer in the `system` group, so the core of the system is not pushed to swap before the apps.
 
+### 📵 Module: modem off + Viper keepalive (`zaqe_modem_viper_keep.zip`)
+The P30 has no SIM and no usable modem, and the modem (MD1) crashes and is reset in a loop every ~15 s (`ccci_mdinit` / `gsm0710muxd`), waking the CPU and possibly causing audio stutter. After boot the module stops these services (`gsm0710muxd`, `ccci_mdinit`, `ccci_rpcd`, `volte_md_status`).
+
+Second problem: when Android kills the Viper4Android app (as an "empty" process), MTK blocks its process from being started by a broadcast (`suppress to start process of staticReceiver`), so the effect disappears and the volume suddenly gets louder (Viper's preamp/limiter is gone). The module exempts the app from standby limits, gives it a low `oom_score_adj`, and every 20 s checks that the process is alive — if not, it starts it again (launches the activity and goes back). Reversible: `touch /data/adb/modules/zaqe_modem_viper_keep/disable`.
+
 ### 🔎 The ES9018 DAC — what is known
 - The DAC is only powered while playing: the kernel counts active streams and powers it off about a minute after playback stops (matches the I2C `-121` errors while it is off).
 - ALSA controls: `ES9018 Headphone Volume`, `Set_Gain_Control` (LOW/HIGH), `Es9018 CLK Divider`, `Set_HIFI_es9018_State`. **There is no digital-filter control.**
 - ⚠️ **Do not write to `/proc/es9018*`** — a write panics the kernel (`sscanf` on a user pointer) and reboots the device.
+
+**DSD:** native DSD256 is not possible. The MT6765 SoC only drives PCM over I2S to the ES9018, and the audio HAL only knows the format names `AUDIO_FORMAT_DSD`/`DSD_PCM` (from the audio-policy XML parser) with no DSD handling; HiFi mode (SRAM buffers) only has constants up to 192 kHz. DoP needs a PCM carrier: DSD64 = 176.4 kHz (within reach), DSD128 = 352.8 kHz and DSD256 = 705.6 kHz (out of reach). Conclusion from static analysis of the HAL and audio policy, not from a playback test.
 
 ### 🧩 TWRP (recovery) for the P30
 A working TWRP 3.7.1 (Android 12), downloadable from the [Release](https://github.com/pmcmal/zaqe-p30/releases/tag/twrp-p30) (`twrp_p30.zip`, two images: no root and with Magisk 30.7). Works: GUI, touch, ADB, `super`, **`/data` with FBE (no password)**, *Reboot -> System*. Not available: MTP (ADB only).
@@ -263,6 +278,7 @@ A working TWRP 3.7.1 (Android 12), downloadable from the [Release](https://githu
 | `zaqe_serial_persist.zip` | Sets a unique USB serial number on every boot |
 | `allapps_doze_whitelist.zip` | Whitelists every user app from Doze/background throttling on every boot |
 | `zaqe_jitter_silencer.zip` | Turns off adaptive battery / adaptive charging / adaptive connectivity / Wi-Fi suspend on every boot (less audio jitter; own non-interactive equivalent of the G88 module) |
+| `zaqe_modem_viper_keep.zip` | Stops the modem reset loop (no SIM) and keeps the Viper4Android process alive (restarts it after a kill, exempts it from standby) |
 | `V4A_RE.apk` | The ViPER4Android RE 8.0 app (`com.wstxda.viper4android`, UI/control for the effect) — must match `zaqe_v4a_own.zip` v2 |
 | `patched_boot.zip` | `boot_a_patched.img` — Magisk-patched boot (Android 12, stock P30, 4 GB). Only fits the same firmware build; flash with `fastboot flash boot_a boot_a_patched.img` |
 
