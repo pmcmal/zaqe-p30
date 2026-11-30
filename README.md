@@ -11,6 +11,11 @@
 >
 > ☕ If I helped, give me a tip, I spent several evenings on it :) https://tipped.pl/pmcmalec
 
+> [!CAUTION]
+> 🇵🇱 **Odblokowanie bootloadera (`fastboot flashing unlock`) KASUJE WSZYSTKIE DANE na urządzeniu** (aplikacje, zdjęcia, konta, ustawienia). Zrób kopię zapasową PRZED odblokowaniem. Tego nie da się cofnąć.
+>
+> 🇬🇧 **Unlocking the bootloader (`fastboot flashing unlock`) ERASES ALL DATA on the device** (apps, photos, accounts, settings). Back up BEFORE unlocking. This cannot be undone.
+
 > ⚠️ **Modyfikacje na własną odpowiedzialność.** Zrób kopię zapasową przed rozpoczęciem — patrz również poradnik rootowania w [oilsky-g88](https://github.com/pmcmal/oilsky-g88). ⚠️
 
 ---
@@ -39,7 +44,7 @@ Repozytorium modów dla odtwarzacza muzyki ZAQE P30 (DAP): root Magiskiem, napra
 
 ### ⚡ Odblokowanie bootloadera
 
-> ⚠️ **Odblokowanie bootloadera czyści dane użytkownika.** Zrób kopię zapasową przed rozpoczęciem. Zrzutu `userdata.img` nigdy nie wrzucaj do publicznego repo (konta, hasła, wiadomości).
+> ⚠️ **Odblokowanie bootloadera KASUJE WSZYSTKIE DANE użytkownika.** Zrób kopię zapasową przed rozpoczęciem. Zrzutu `userdata.img` nigdy nie wrzucaj do publicznego repo (konta, hasła, wiadomości).
 
 Urządzenie nie ma przycisków głośności (jest gałka), więc fizyczne potwierdzenie robi się przyciskami odtwarzacza.
 
@@ -143,7 +148,7 @@ Kolejność ma znaczenie. Każdy krok sprawdzaj, zanim przejdziesz do następneg
 3. Na Windows `fastboot` bywa niewidoczny: sterownik WinUSB (Zadig) i wpis `DeviceInterfaceGUIDs` w rejestrze dla urządzenia rozwiązują problem.
 4. **Zrób pełną kopię zapasową przed czymkolwiek** (przez mtkclient w trybie BROM: `mtk r boot_a boot_a.bin`, `mtk rl <katalog>` dla wszystkich partycji). **Slot B jest pusty — nie ma slotu zapasowego**, więc ta kopia jest jedynym ratunkiem.
 
-**1. Odblokowanie bootloadera** — patrz sekcja „Odblokowanie bootloadera" wyżej (`fastboot flashing unlock`, potwierdzenie przyciskiem Wstecz, pierwszy start 2–5 minut). Czyści dane.
+**1. Odblokowanie bootloadera** — patrz sekcja „Odblokowanie bootloadera" wyżej (`fastboot flashing unlock`, potwierdzenie przyciskiem Wstecz, pierwszy start 2–5 minut). ⚠️ **KASUJE WSZYSTKIE DANE użytkownika** — kopia zapasowa musi być zrobiona wcześniej (krok 0).
 
 **2. Root**
 1. Weź stockowy `boot.img` swojego firmware (albo zrzut z kopii: `boot_a.bin`).
@@ -247,7 +252,7 @@ Mod repository for the ZAQE P30 music player (DAP): Magisk root, DAC fix (ES9018
 
 ### ⚡ Unlocking the bootloader
 
-> ⚠️ **Unlocking the bootloader wipes user data.** Back up first. Never publish a `userdata.img` dump to a public repo (accounts, passwords, messages).
+> ⚠️ **Unlocking the bootloader ERASES ALL user data.** Back up first. Never publish a `userdata.img` dump to a public repo (accounts, passwords, messages).
 
 The device has no volume buttons (it has a knob), so physical confirmation uses the player buttons.
 
@@ -349,7 +354,7 @@ Order matters. Verify each step before moving on.
 3. On Windows `fastboot` can be invisible: a WinUSB driver (Zadig) plus a `DeviceInterfaceGUIDs` registry entry for the device fixes it.
 4. **Make a full backup before anything else** (via mtkclient in BROM mode: `mtk r boot_a boot_a.bin`, `mtk rl <dir>` for all partitions). **Slot B is empty — there is no fallback slot**, so this backup is your only rescue.
 
-**1. Unlock the bootloader** — see "Unlocking the bootloader" above (`fastboot flashing unlock`, confirm with the Back button, first boot takes 2–5 minutes). It wipes the data.
+**1. Unlock the bootloader** — see "Unlocking the bootloader" above (`fastboot flashing unlock`, confirm with the Back button, first boot takes 2–5 minutes). ⚠️ **It ERASES ALL user data** — the backup has to be done before (step 0).
 
 **2. Root**
 1. Take the stock `boot.img` of your firmware (or the dump from your backup: `boot_a.bin`).
