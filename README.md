@@ -130,10 +130,19 @@ Drugi problem: gdy Android zabije aplikację Viper4Android (jako „pustą"), MT
 
 ### 🧩 TWRP (recovery) dla P30
 Działający TWRP 3.7.1 (Android 12), do pobrania w [Release](https://github.com/pmcmal/zaqe-p30/releases/tag/twrp-p30) (`twrp_p30.zip`, dwa obrazy: bez roota i z Magiskiem 30.7). Działa: GUI, dotyk, ADB, `super`, **`/data` z FBE (bez hasła)**, *Reboot → System*. Nie działa: MTP (tylko ADB).
-- Wgranie: `fastboot flash boot_a <obraz>`. Zwykły restart uruchamia Androida, a TWRP wchodzi przez `adb reboot recovery` (ADB w TWRP po ok. 40 s).
-- Backup kończy się bez komunikatu „Failed to unmount /vendor” (TWRP po odszyfrowaniu zwalnia `/vendor`); sam komunikat przy starcie TWRP zostaje, jest kosmetyczny.
-- ⚠️ **Slot B jest pusty — nie ma slotu zapasowego.** Gdy urządzenie nie wstaje: wejście w BROM (brak klawiszy głośności; **Prev + Next przy wpinaniu USB**) i [mtkclient](https://github.com/bkerler/mtkclient): `mtk w boot_a <obraz>`. `fastboot boot` jest ignorowane przez ten bootloader.
-- Dlaczego to było trudne (skrót): MediaTekowy `lk` odrzuca obraz boot bez stopki AVB; keystore2 wymaga manifestu VINTF i zamontowanego `/vendor`; FBE wymaga keyringa `fscrypt` w sesji procesu `recovery`; po odszyfrowaniu TWRP przełącza USB na MTP i gadżet się rozpada; a normalny start Androida wymaga stockowego `init` w obrazie recovery-as-boot. Szczegóły i narzędzia: repo `twrp-zaqe-p30` (na razie prywatne).
+
+**Jak wgrać, krok po kroku:**
+1. Pobierz `twrp_p30.zip` z Release i rozpakuj. Do wyboru: `boot_twrp_p30_magisk30.7.img` (TWRP + root) albo `boot_twrp_p30.img` (TWRP bez roota).
+2. Zrób kopię obecnego bootu (ratunek, bo slot B jest pusty): `adb shell su -c "dd if=/dev/block/by-name/boot_a of=/sdcard/boot_a.img"`, potem `adb pull /sdcard/boot_a.img`.
+3. Odepnij od komputera inne urządzenia MediaTek (w trybie fastboot P30 i G88 mają ten sam numer seryjny `0123456789ABCDEF`).
+4. Przejdź do bootloadera: `adb reboot bootloader`.
+5. Wgraj obraz: `fastboot flash boot_a boot_twrp_p30_magisk30.7.img` (albo nazwa wybranego pliku).
+6. Uruchom system: `fastboot reboot`. Zwykły restart zawsze uruchamia Androida.
+7. Wejście do TWRP: `adb reboot recovery` (ADB w TWRP pojawia się po ok. 40 s). Powrót do systemu: w TWRP *Reboot → System*.
+
+**Gdy urządzenie nie wstaje:** wejdź w BROM (brak klawiszy głośności; **Prev + Next przy wpinaniu USB**) i wgraj kopię z kroku 2 przez [mtkclient](https://github.com/bkerler/mtkclient): `mtk w boot_a boot_a.img`. `fastboot boot` jest w tym bootloaderze ignorowane.
+
+Dobrze wiedzieć: backup kończy się bez komunikatu „Failed to unmount /vendor” (komunikat przy samym starcie TWRP zostaje, jest kosmetyczny). Dlaczego to było trudne (skrót): MediaTekowy `lk` odrzuca obraz boot bez stopki AVB; keystore2 wymaga manifestu VINTF i zamontowanego `/vendor`; FBE wymaga keyringa `fscrypt` w sesji procesu `recovery`; po odszyfrowaniu TWRP przełącza USB na MTP i gadżet się rozpada; a normalny start Androida wymaga stockowego `init` w obrazie recovery-as-boot. Szczegóły i narzędzia: repo `twrp-zaqe-p30` (na razie prywatne).
 
 ### 🧭 Kompletny poradnik krok po kroku (od zera do działającego zestawu)
 
@@ -370,10 +379,19 @@ Second problem: when Android kills the Viper4Android app (as an "empty" process)
 
 ### 🧩 TWRP (recovery) for the P30
 A working TWRP 3.7.1 (Android 12), downloadable from the [Release](https://github.com/pmcmal/zaqe-p30/releases/tag/twrp-p30) (`twrp_p30.zip`, two images: no root and with Magisk 30.7). Works: GUI, touch, ADB, `super`, **`/data` with FBE (no password)**, *Reboot -> System*. Not available: MTP (ADB only).
-- Flash: `fastboot flash boot_a <image>`. A plain reboot boots Android; TWRP is entered with `adb reboot recovery` (ADB in TWRP after ~40 s).
-- A backup ends without the "Failed to unmount /vendor" message (after decrypting, TWRP releases `/vendor`); the message at TWRP start remains, it is cosmetic.
-- ⚠️ **Slot B is empty — there is no fallback slot.** If the device does not boot: enter BROM (no volume keys; **Prev + Next while plugging USB**) and use [mtkclient](https://github.com/bkerler/mtkclient): `mtk w boot_a <image>`. `fastboot boot` is ignored by this bootloader.
-- Why it was hard (short): the MediaTek `lk` rejects a boot image without an AVB footer; keystore2 needs a VINTF manifest and a mounted `/vendor`; FBE needs the `fscrypt` keyring in the `recovery` process session; after decrypting, TWRP switches USB to MTP and the gadget collapses; and a normal Android boot needs the stock `init` in a recovery-as-boot image. Details and tools: the `twrp-zaqe-p30` repo (private for now).
+
+**How to flash, step by step:**
+1. Download `twrp_p30.zip` from the Release and unzip it. Pick `boot_twrp_p30_magisk30.7.img` (TWRP + root) or `boot_twrp_p30.img` (TWRP without root).
+2. Back up the current boot (your rescue, since slot B is empty): `adb shell su -c "dd if=/dev/block/by-name/boot_a of=/sdcard/boot_a.img"`, then `adb pull /sdcard/boot_a.img`.
+3. Unplug other MediaTek devices from the computer (in fastboot the P30 and the G88 share the serial `0123456789ABCDEF`).
+4. Go to the bootloader: `adb reboot bootloader`.
+5. Flash the image: `fastboot flash boot_a boot_twrp_p30_magisk30.7.img` (or the file you picked).
+6. Start the system: `fastboot reboot`. A plain reboot always boots Android.
+7. Enter TWRP: `adb reboot recovery` (ADB in TWRP appears after ~40 s). Back to the system: *Reboot -> System* in TWRP.
+
+**If the device does not boot:** enter BROM (no volume keys; **Prev + Next while plugging USB**) and write the backup from step 2 with [mtkclient](https://github.com/bkerler/mtkclient): `mtk w boot_a boot_a.img`. `fastboot boot` is ignored by this bootloader.
+
+Good to know: a backup ends without the "Failed to unmount /vendor" message (the message at TWRP start remains, it is cosmetic). Why it was hard (short): the MediaTek `lk` rejects a boot image without an AVB footer; keystore2 needs a VINTF manifest and a mounted `/vendor`; FBE needs the `fscrypt` keyring in the `recovery` process session; after decrypting, TWRP switches USB to MTP and the gadget collapses; and a normal Android boot needs the stock `init` in a recovery-as-boot image. Details and tools: the `twrp-zaqe-p30` repo (private for now).
 
 ### 🧭 Complete step-by-step guide (from zero to a working setup)
 
