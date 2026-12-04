@@ -86,7 +86,7 @@ Dalej: root Magiskiem (poniżej).
 
 ### 🎧 Viper4Android RE 8.0 na P30
 
-Wniosek po testach na urządzeniu: **bypass `direct_pcm` NIE jest potrzebny**, a moduł `zaqe_direct_pcm_fix.zip` powodował trzaski/przester na wyjściu 3,5 mm i zaburzał głośność, więc **go nie instaluj** (plik zostaje w repo tylko jako dokumentacja). Viper4Android działa w aplikacjach, które używają standardowego miksera Androida (np. AIMP, Onkyo HF Player). Aplikacje korzystające z AAudio/DIRECT (Poweramp, FiiO Music, HiBy Music) omijają efekty z założenia i Viper na nie nie działa.
+Wniosek po testach na urządzeniu: **bypass `direct_pcm` NIE jest potrzebny**, a taki moduł powodował trzaski/przester na wyjściu 3,5 mm i zaburzał głośność, więc go tu nie ma. Viper4Android działa w aplikacjach, które używają standardowego miksera Androida (np. AIMP, Onkyo HF Player). Aplikacje korzystające z AAudio/DIRECT (Poweramp, FiiO Music, HiBy Music) omijają efekty z założenia i Viper na nie nie działa.
 
 Najważniejsze: biblioteka i aplikacja muszą być **zgodne ze sobą**. Starsza para (`libv4a_re` 0.6.x + stara aplikacja) dawała "No processing". Działa para:
 1. Zainstaluj `zaqe_v4a_own.zip` (v2, w tym repo) — rejestruje silnik ViPER4Android RE 8.0 (`libv4a_re.so`, obie architektury) w `audio_effects.xml`, własny instalator bez MMT Extended.
@@ -95,10 +95,6 @@ Najważniejsze: biblioteka i aplikacja muszą być **zgodne ze sobą**. Starsza 
 4. W aplikacji **tryb legacy zostaw wyłączony**. Ekran statusu sterownika powinien pokazać "Enabled / Processing".
 
 **Sprawdzone, nieistotne dla tego problemu** (pomiń przy debugowaniu podobnych urządzeń): liczba kroków głośności (`indexMax` w `audio_policy_engine_stream_volumes.xml`) i wykrywanie impedancji słuchawek (`HpImpedance_AudioParam.xml`).
-
-### 🛠️ Własny zamiennik ACP (historyczne, niezalecane)
-
-Moduł `acp.zip` (Audio Compatibility Patch) z [oilsky-g88](https://github.com/pmcmal/oilsky-g88) wymaga podczas instalacji wciśnięcia klawisza głośności w ciągu kilku sekund (potwierdzenie wyboru przez `chooseport`), co nie działa przy instalacji zdalnej (np. przez adb bez fizycznego dostępu). Moduł `zaqe_direct_pcm_fix.zip` w tym repo zawiera **własną, w pełni nieinteraktywną reimplementację** kluczowej części logiki ACP ("Patch - nowa logika"): neutralizuje flagę `AUDIO_OUTPUT_FLAG_DEEP_BUFFER` na porcie `deep_buffer` (→ `AUDIO_OUTPUT_FLAG_NONE`), obok już opisanego fixu `direct_pcm`. Oba patche są stosowane razem, bez żadnych promptów. **Uwaga:** na P30 ten moduł okazał się niepotrzebny i szkodliwy (trzaski, głośność) — patrz sekcja o Viperze wyżej.
 
 ### 🔢 Moduł: unikalny numer seryjny USB
 Tak jak G88, ZAQE ma domyślnie generyczny numer seryjny USB `0123456789ABCDEF`, który koliduje z innymi urządzeniami MTK podłączonymi do tego samego komputera. Moduł `zaqe_serial_persist.zip` ustawia unikalny serial przy każdym boocie.
@@ -117,8 +113,8 @@ Firmware P30 **nigdy nie steruje sprzętową głośnością DAC** (ES9018) z gł
 ### 🧰 Moduł: tinymix (`zaqe_tinymix.zip`)
 Statyczny build `tinymix` (TinyALSA, BSD) dla arm64 w `/system/bin`. Przydaje się do wglądu w kontrolki DAC, np. `tinymix -D 0 contents`, `tinymix -D 0 set "ES9018 Headphone Volume" 30 30`.
 
-### 🧠 Moduł: swappiness (`zaqe_swappiness_fix.zip`)
-Ustawia swappiness grup pamięci (system 40, aplikacje 50) i utrzymuje `system_server`, `surfaceflinger` i composer w grupie `system`, żeby rdzeń systemu nie był zrzucany do swapu przed aplikacjami.
+### ⚙️ Moduł: ustawienia systemowe (`zaqe_tweaks.zip`)
+Jeden moduł zamiast kilku. Po starcie systemu włącza cztery sprawdzone poprawki: **governor `performance` tylko podczas grania** (poza graniem `schedutil`, mniej spadków zegara CPU przy przycinaniu dźwięku), **`cpufreq_sched_disable=1`** (rzadsze chwilowe spadki częstotliwości CPU przy przyciemnianiu ekranu), **swappiness** grup pamięci (system 40, aplikacje 50; `system_server`, `surfaceflinger` i composer w grupie `system`) oraz **wyłączenie adaptacji systemowych** (adaptive battery, adaptive charging, adaptive connectivity, Wi-Fi suspend; mniej jittera audio). Każdą część możesz wyłączyć w `/data/adb/zaqe_tweaks.conf` (linia `nazwa=0`, po restarcie). Nie dotyczy to modułów Viper/Dolby ani głośności.
 
 ### 📵 Moduł: wyłączenie modemu + pilnowanie Vipera (`zaqe_modem_viper_keep.zip`)
 P30 nie ma karty SIM ani działającego modemu, a modem (MD1) w pętli wpada w wyjątek i jest resetowany co ok. 15 s (`ccci_mdinit` / `gsm0710muxd`), co wybudza CPU i może powodować przycięcia dźwięku. Moduł po starcie systemu zatrzymuje te usługi (`gsm0710muxd`, `ccci_mdinit`, `ccci_rpcd`, `volte_md_status`).
@@ -161,10 +157,10 @@ Kolejność ma znaczenie. Każdy krok sprawdzaj, zanim przejdziesz do następneg
 1. `zaqe_serial_persist.zip` (unikalny serial USB, ułatwia pracę z kilkoma urządzeniami).
 2. `zaqe_tinymix.zip` (narzędzie do wglądu w DAC).
 3. `zaqe_volume_fix.zip` (gałka steruje sprzętową głośnością ES9018; limit `MAX` w `/data/adb/zaqe_volume.conf`).
-4. `zaqe_v4a_own.zip`, **reboot**, potem `V4A_RE.apk` (Viper; nie instaluj `zaqe_direct_pcm_fix.zip`).
-5. `zaqe_swappiness_fix.zip`, `allapps_doze_whitelist.zip`, `zaqe_jitter_silencer.zip` (stabilność przy zgaszonym ekranie).
+4. `zaqe_v4a_own.zip`, **reboot**, potem `V4A_RE.apk` (Viper).
+5. `zaqe_tweaks.zip` (governor, zegar CPU, swappiness, jitter) i `allapps_doze_whitelist.zip` (stabilność przy zgaszonym ekranie).
 6. `zaqe_modem_viper_keep.zip` (wyłączenie pętli modemu i pilnowanie Vipera).
-7. Opcjonalnie: `zaqe_debloat_light.zip` (wyłącza zbędne pakiety i lokalizację), `zaqe_audio_rt.zip` (eksperyment, patrz niżej) i `zaqe_audio_logger.zip` (tylko pomiar, nic nie zmienia).
+7. Opcjonalnie: `zaqe_debloat_light.zip` (wyłącza zbędne pakiety i lokalizację).
 
 **4. Weryfikacja (wszystko po `adb shell su -c "..."`)**
 - Modem zatrzymany: `getprop init.svc.ccci_mdinit` → `stopped`, a w `dmesg` nie przybywa `MD exception`.
@@ -184,12 +180,11 @@ Kolejność ma znaczenie. Każdy krok sprawdzaj, zanim przejdziesz do następneg
 - **Bez Vipera głośność skacze.** Viper ma preamp i limiter; gdy efekt się odłączy, sygnał idzie surowy i jest głośniejszy. Trzymaj głośność nisko na słuchawkach, dopóki nie masz pewności, że efekt działa.
 - **`loadavg` ok. 13 przy bezczynnym systemie to nie jest obciążenie.** `top` pokazuje wtedy ok. 770% bezczynności z 800%. To najpewniej wątki jądra w stanie D, które liczą się do średniej. Do oceny obciążenia używaj `top` i `/proc/pressure/*`.
 - **Mały bufor miksera.** Główny wątek miksera `AudioOut_D` (48 kHz) ma bufor HAL 256 ramek (ok. 5 ms). To niski latency, ale mała tolerancja na spóźnienia.
-- **Wątek miksera nie jest czasu rzeczywistego.** `AudioOut_D` działa jako zwykły wątek CFS (`SCHED_OTHER`, nice −19), a tylko `FastMixer` i `writer` w HAL mają `SCHED_FIFO` (prio 3). Pod obciążeniem CPU mikser może się spóźnić. Moduł `zaqe_audio_rt` nadaje `AudioOut_*` `SCHED_FIFO` prio 2 (eksperyment; efekt na słuch nieweryfikowany). Składnia toybox to `chrt -f -p PID PRIO`.
+- **Wątek miksera nie jest czasu rzeczywistego.** `AudioOut_D` działa jako zwykły wątek CFS (`SCHED_OTHER`, nice −19), a tylko `FastMixer` i `writer` w HAL mają `SCHED_FIFO` (prio 3). Pod obciążeniem CPU mikser może się spóźnić. Składnia toybox to `chrt -f -p PID PRIO`.
 - **Polityka audio.** `audio_policy_configuration.xml` deklaruje PCM do 192 kHz i `AUDIO_FORMAT_DSD_PCM` dla 88,2/176,4/352,8 kHz, ale HAL nie ma obsługi DSD (patrz niżej). Nie zakładaj, że to, co jest w XML, działa.
 - **ES9018** jest zasilany tylko podczas odtwarzania; zapis do `/proc/es9018*` powoduje panic jądra.
 - **BesLoudness (MTK).** `persist.vendor.audiohal.besloudness_state=1` włącza w torze audio MediaTeka wielopasmową kompresję dynamiki (DRC) i filtry. W `/vendor/etc/audio_param/PlaybackDRC_AudioParam.xml` scena `Music` ma 8 pasm z progami od −50 do −20 dB i wzmocnieniem 3072 (przy skali 1/256 dB to ok. +12 dB) dla cichych fragmentów, a scena `Ring` ok. +24 dB; kompensacja słuchawek (HCF) jest wyzerowana. **To moja interpretacja nazw i skal parametrów — nie sprawdzona słuchem ani pomiarem**; jeśli jest prawdziwa, cichsze fragmenty muzyki są podbijane, czyli ściskana jest dynamika. Do przetestowania: `setprop persist.vendor.audiohal.besloudness_state 0` i restart `audioserver`, porównanie na słuch.
 - **`read_ahead_kb` microSD** da się zmienić (`/sys/block/mmcblk1/queue/read_ahead_kb`, root), ale test na pliku FLAC 35 MB nie pokazał różnicy (512 KB: 62–66 MB/s, 4096 KB: 61–69 MB/s), więc to nie jest wąskie gardło.
-- **Pomiar zamiast zgadywania.** Moduł `zaqe_audio_logger` zapisuje co 20 s podczas grania (co 5 min w bezczynności) do `/data/local/tmp/zaqe_audio.log` underruny, obciążenie, częstotliwości CPU, temperaturę, pamięć/swap, stan Vipera i stan ekranu, a do `/data/local/tmp/zaqe_events.log` ostrzeżenia audio, zabijanie procesów i lmkd. Pobierz: `adb pull /data/local/tmp/zaqe_audio.log`.
 - **Dwa urządzenia MTK naraz** mają w fastboot ten sam serial `0123456789ABCDEF`; odepnij jedno, zanim wgrasz cokolwiek drugiemu.
 - **Pierwszy start po odblokowaniu** i każdy start pokazują ekran `orange state` (ok. 5 s opóźnienia w `lk`). Usunięcie tego opóźnienia wymaga patchowania `lk` przez BROM i jest ryzykowne — nie zrobione.
 
@@ -197,7 +192,7 @@ Kolejność ma znaczenie. Każdy krok sprawdzaj, zanim przejdziesz do następneg
 
 Poniższe pochodzi z opisów autorów modułów; **nie testowałem ich na tym urządzeniu**, więc traktuj to jako listę pomysłów, nie rekomendacje.
 - [Audio misc settings](https://github.com/Magisk-Modules-Alt-Repo/audio-misc-settings) — podnosi jakość resamplera AudioFlinger i wyłącza framework efektów. ⚠️ Wyłączenie frameworka efektów **psuje Viper4Android**, więc ten moduł się z nim wyklucza.
-- [Audio jitter silencer](https://github.com/yzyhk904/audio-jitter-silencer) — podnosi priorytet audioservera (SCHED_FIFO) i dostraja bufory. Nasz `zaqe_jitter_silencer` robi tylko część (wyłącza adaptacje systemowe); pełnego modułu nie sprawdzałem pod kątem zgodności z P30.
+- [Audio jitter silencer](https://github.com/yzyhk904/audio-jitter-silencer) — podnosi priorytet audioservera (SCHED_FIFO) i dostraja bufory. Nasz `zaqe_tweaks` robi tylko część (wyłącza adaptacje systemowe); pełnego modułu nie sprawdzałem pod kątem zgodności z P30.
 - [Hi-Res Audio](https://awesome.ecosyste.ms/projects/github.com%2Fadivenxnataly%2Fhi-resaudio) (MediaTek) — edytuje politykę audio, żeby odblokować do 32 bit/192 kHz. P30 już deklaruje PCM do 192 kHz, więc zysk jest wątpliwy.
 - [USB Samplerate Unlocker](https://magisk-web.pages.dev/modules/usb-samplerate-unlocker/) i [Audio samplerate changer](https://magisk-web.pages.dev/modules/audio-samplerate-changer) — dla zewnętrznego DAC USB, nie dla wbudowanego ES9018.
 - Moduły „performance" ([Uperf](https://ximitime.com/double-your-android-gaming-performance-with-the-uperf-module-5942/), [PerfMTK](https://awesome.ecosyste.ms/projects/github.com%2FJUANIMAN%2FPerfMTK), [LKT](https://www.github.com/korom42/legendary_kernel_tweaks)) — pod gry/CPU; PerfMTK celuje w układy z GPU Mali, a P35 ma PowerVR, więc może nie pasować. Dla dźwięku nie ma dowodu na korzyść.
@@ -209,17 +204,16 @@ Wyłącza (dla użytkownika 0, `pm disable-user`) krótką listę pakietów, kt�
 
 Zmierzony efekt (zaraz po zastosowaniu): zajętość pamięci praktycznie bez zmian, bo te pakiety i tak nie były uruchomione; zysk dotyczy głównie wybudzeń od usług lokalizacji i telemetrii i zostanie oceniony loggerem.
 
-### 🎚️ Starsze sterowniki ViPER4Android (32-bit): `zaqe_v4a_classic.zip` i `zaqe_v4a_2340.zip`
-Zakładałem, że klasyczny Viper (32-bit) nie zadziała, bo `audioserver` jest 64-bitowy. To był błąd: efekty ładuje **32-bitowa usługa HAL audio** (`android.hardware.audio.service.mediatek`, `IEffectsFactory 7.0`), więc 32-bitowe sterowniki `libv4a_fx.so` ładują się normalnie. Są dwa gotowe moduły (każdy rejestruje sterownik w `audio_effects.xml` pod UUID `41d3c987-e6cf-11e3-a88a-11aba5d5c51b`):
+### 🎚️ Starsze sterowniki ViPER4Android (32-bit): `zaqe_v4a_classic.zip`
+Zakładałem, że klasyczny Viper (32-bit) nie zadziała, bo `audioserver` jest 64-bitowy. To był błąd: efekty ładuje **32-bitowa usługa HAL audio** (`android.hardware.audio.service.mediatek`, `IEffectsFactory 7.0`), więc 32-bitowe sterowniki `libv4a_fx.so` ładują się normalnie. Jest gotowy moduł (rejestruje sterownik w `audio_effects.xml` pod UUID `41d3c987-e6cf-11e3-a88a-11aba5d5c51b`):
 
 | Moduł | Sterownik | Aplikacja |
 |---|---|---|
 | `zaqe_v4a_classic.zip` | ViPER4Android FX 2.7.2.1, sterownik 2.5.0.4 (z [ViPER4AndroidRepackaged](https://github.com/programminghoch10/ViPER4AndroidRepackaged)) | `V4A_classic_2.7.2.1.apk` (`com.pittvandewitt.viperfx`) |
-| `zaqe_v4a_2340.zip` | ViPER4Android 2.3.4.0 (z [Miyaku/mkv4a-old](https://www.github.com/Miyaku/mkv4a-old)) | `V4A_2.3.4.0_old.apk` (`com.vipercn.mokee.viper4android_v2`) |
 
-**Włączony ma być tylko jeden** z trzech modułów Vipera (`zaqe_v4a_own`, `zaqe_v4a_classic`, `zaqe_v4a_2340`); pozostałym dodaj plik `disable` i zrestartuj. Sprawdzenie: `dumpsys media.audio_flinger | grep -i viper` pokazuje wersję sterownika (`[2.5.0.4]` albo `[2.3.4.0]`), a podczas odtwarzania musi być co najmniej „1 Effect Chains". Moduł pilnujący (`zaqe_modem_viper_keep`, v3) sam wybiera aplikację odpowiadającą włączonemu modułowi. Które brzmi najlepiej, to kwestia słuchu; to nie zostało zmierzone.
+**Włączony ma być tylko jeden** z modułów Vipera (`zaqe_v4a_own`, `zaqe_v4a_classic`); pozostałym dodaj plik `disable` i zrestartuj. Sprawdzenie: `dumpsys media.audio_flinger | grep -i viper` pokazuje wersję sterownika (`[2.5.0.4]`), a podczas odtwarzania musi być co najmniej „1 Effect Chains". Moduł pilnujący (`zaqe_modem_viper_keep`, v3) sam wybiera aplikację odpowiadającą włączonemu modułowi. Które brzmi najlepiej, to kwestia słuchu; to nie zostało zmierzone.
 
-> **⚠️ Wynik testu sterownika 2.3.4.0 (P30):** sterownik się ładuje (`ViPER4Android [2.3.4.0]`), ale **nie przetwarza dźwięku**: zarówno stara aplikacja (2.4.0.1), jak i 2.7.2.1 nie podpinają efektu do toru (0 „Effect Chains”), a „Driver status” pokazuje `NEON enabled: No`, `Status: Abnormal`, `Audio format: Unsupported`. Sterownik 2.5.0.4 (`zaqe_v4a_classic`) w tych samych warunkach daje `NEON: Yes`, `Status: Normal` i „1 Effect Chains”. Zalecany jest więc `zaqe_v4a_classic`; `zaqe_v4a_2340` zostaje jako materiał do dalszych prób (np. z innym buildem `libv4a_fx` z obsługą NEON na arm64).
+> Starszy sterownik 2.3.4.0 ładował się, ale **nie przetwarzał dźwięku** (`NEON enabled: No`, `Status: Abnormal`, brak „Effect Chains”), więc nie ma go w repo. Działa sterownik 2.5.0.4 (`zaqe_v4a_classic`: `NEON: Yes`, `Status: Normal`).
 
 ### 🔊 Dolby Atmos jako alternatywa dla Vipera (`dolby/build_zaqe_dolby.py`)
 Dolby Atmos (DAX 1.9.3, biblioteki 32-bit) **działa na P30**, bo HAL efektów jest 32-bitowy. Ze względów licencyjnych **bloby Dolby nie są w tym repo**: skrypt `dolby/build_zaqe_dolby.py` pobiera je z publicznego modułu [reiryuki/Dolby-Atmos-Material-Design-Magisk-Module](https://github.com/reiryuki/Dolby-Atmos-Material-Design-Magisk-Module) i składa `zaqe_dolby.zip` na Twoim komputerze (Python 3 i internet, bez dodatkowych pakietów): `python dolby/build_zaqe_dolby.py`.
@@ -231,32 +225,21 @@ Dolby Atmos (DAX 1.9.3, biblioteki 32-bit) **działa na P30**, bo HAL efektów j
 
 Znane ograniczenia: foobar2000 w trybie AAudio/direct omija mikser (bit-perfect), więc żaden z tych efektów tam nie zadziała; starsze aplikacje Vipera (2.3–2.5) nie przetwarzają dźwięku na Androidzie 12; podczas przyciemniania ekranu zegar CPU potrafi chwilowo spaść (ok. 1,05 GHz), co może powodować krótkie przycięcia niezależnie od efektu.
 
-### 🧪 Moduły: eksperyment z priorytetem miksera i logger (`zaqe_audio_rt.zip`, `zaqe_audio_logger.zip`)
-`zaqe_audio_rt.zip` (**eksperymentalny**) nadaje wątkom miksera `AudioOut_*` priorytet czasu rzeczywistego `SCHED_FIFO` 2 (co 30 s, bo wątki są tworzone na nowo). Uzasadnienie: patrz „Wątek miksera nie jest czasu rzeczywistego" wyżej. Wpływu na słuch nie zweryfikowałem; wyłączysz go plikiem `disable` i rebootem.
-
-`zaqe_audio_logger.zip` jest **wyłącznie diagnostyczny** — niczego nie zmienia, tylko zapisuje pomiary do `/data/local/tmp/zaqe_audio.log` i `zaqe_events.log` (opis w „Wskazówkach i odkryciach").
-
 ### Moduły Magiska w tym repo
 | Plik | Co robi |
 |---|---|
-| `zaqe_direct_pcm_fix.zip` | ⚠️ **Niezalecany** (trzaski/przester, nie jest potrzebny do Vipera). Zdejmuje flagę `AUDIO_OUTPUT_FLAG_DIRECT` z `direct_pcm` i neutralizuje `deep_buffer` |
 | `zaqe_v4a_own.zip` | Rejestruje silnik DSP ViPER4Android RE 8.0 w `audio_effects.xml` (v2; własny instalator, bez MMT Extended) |
 | `zaqe_v4a_classic.zip` | Rejestruje starszy 32-bitowy sterownik ViPER4Android FX 2.7.2.1 (2.5.0.4); zamiast `zaqe_v4a_own` |
-| `zaqe_v4a_2340.zip` | Rejestruje sterownik ViPER4Android 2.3.4.0; zamiast pozostałych modułów Vipera |
 | `dolby/build_zaqe_dolby.py` | Skrypt budujący `zaqe_dolby.zip` (Dolby Atmos) z blobów pobranych z publicznego modułu; bez blobów w repo |
 | `zaqe_volume_fix.zip` | Gałka/klawisze sterują sprzętową głośnością ES9018 (limit `MAX` w `/data/adb/zaqe_volume.conf`) |
 | `zaqe_tinymix.zip` | Dodaje narzędzie `tinymix` (arm64, BSD) |
-| `zaqe_swappiness_fix.zip` | Swappiness grup pamięci (system 40, aplikacje 50) i `system_server`/`surfaceflinger` w grupie `system` |
 | `zaqe_serial_persist.zip` | Ustawia unikalny numer seryjny USB przy każdym boocie |
 | `allapps_doze_whitelist.zip` | Whitelistuje wszystkie aplikacje użytkownika z Doze/tła przy każdym boocie |
-| `zaqe_jitter_silencer.zip` | Wyłącza adaptive battery / adaptive charging / adaptive connectivity / Wi-Fi suspend przy każdym boocie (mniej jittera audio; własny, nieinteraktywny odpowiednik modułu z G88) |
+| `zaqe_tweaks.zip` | Governor `performance` tylko podczas grania, `cpufreq_sched_disable`, swappiness i wyłączenie adaptacji systemowych (każda część do wyłączenia w `/data/adb/zaqe_tweaks.conf`) |
 | `zaqe_modem_viper_keep.zip` | Zatrzymuje pętlę resetów modemu (brak SIM) i pilnuje procesu Viper4Android (wznawia po zabiciu, wyłącza z oszczędzania) |
-| `zaqe_audio_rt.zip` | 🧪 Eksperyment: priorytet czasu rzeczywistego (`SCHED_FIFO` 2) dla wątków miksera `AudioOut_*` |
-| `zaqe_audio_logger.zip` | Tylko diagnostyka: co 20 s podczas grania loguje underruny, obciążenie, CPU, temperaturę, pamięć i stan Vipera |
 | `zaqe_debloat_light.zip` | Wyłącza krótką listę zbędnych pakietów Google/systemowych i lokalizację (lista w `packages.txt`, usunięcie modułu przywraca) |
 | `V4A_RE.apk` | Aplikacja ViPER4Android RE 8.0 (`com.wstxda.viper4android`, UI/sterowanie efektem) — musi pasować do `zaqe_v4a_own.zip` v2 |
 | `V4A_classic_2.7.2.1.apk` | Aplikacja ViPER4Android FX 2.7.2.1 (`com.pittvandewitt.viperfx`) — do `zaqe_v4a_classic.zip` |
-| `V4A_2.3.4.0_old.apk` | Stara aplikacja ViPER4Android (`com.vipercn.mokee.viper4android_v2`) — do `zaqe_v4a_2340.zip` |
 | `patched_boot.zip` | `boot_a_patched.img` — boot spatchowany Magiskiem (Android 12, stock P30, 4 GB). Pasuje tylko do tego samego buildu firmware; flash: `fastboot flash boot_a boot_a_patched.img` |
 
 Instalacja modułów: Magisk → Moduły → Zainstaluj z pamięci → wybierz plik `.zip` → reboot. APK instaluje się normalnie jak każda aplikacja.
@@ -328,7 +311,7 @@ Rooted the standard way: patch `boot.img` with Magisk and flash via fastboot (sa
 
 ### 🎧 Viper4Android RE 8.0 on the P30
 
-Conclusion after on-device testing: the **`direct_pcm` bypass is NOT needed**, and the `zaqe_direct_pcm_fix.zip` module caused crackling/distortion on the 3.5 mm output and broke the volume behaviour, so **do not install it** (the file stays in the repo for documentation only). Viper4Android works in apps that use the standard Android mixer (e.g. AIMP, Onkyo HF Player). Apps that use AAudio/DIRECT (Poweramp, FiiO Music, HiBy Music) bypass effects by design and Viper does not affect them.
+Conclusion after on-device testing: the **`direct_pcm` bypass is NOT needed**, and such a module caused crackling/distortion on the 3.5 mm output and broke the volume behaviour, so it is not included here. Viper4Android works in apps that use the standard Android mixer (e.g. AIMP, Onkyo HF Player). Apps that use AAudio/DIRECT (Poweramp, FiiO Music, HiBy Music) bypass effects by design and Viper does not affect them.
 
 What matters: the library and the app must **match**. The older pair (`libv4a_re` 0.6.x + the old app) gave "No processing". This pair works:
 1. Install `zaqe_v4a_own.zip` (v2, in this repo) — registers the ViPER4Android RE 8.0 DSP engine (`libv4a_re.so`, both ABIs) in `audio_effects.xml`, own installer without MMT Extended.
@@ -337,10 +320,6 @@ What matters: the library and the app must **match**. The older pair (`libv4a_re
 4. In the app **leave legacy mode off**. The driver status screen should show "Enabled / Processing".
 
 **Checked and ruled out for this problem** (skip when debugging similar devices): volume step count (`indexMax` in `audio_policy_engine_stream_volumes.xml`) and headphone impedance detection (`HpImpedance_AudioParam.xml`).
-
-### 🛠️ Own ACP replacement (historical, not recommended)
-
-The `acp.zip` (Audio Compatibility Patch) module from [oilsky-g88](https://github.com/pmcmal/oilsky-g88) requires pressing a volume key within a few seconds during install (`chooseport` confirmation), which doesn't work for remote installs (e.g. via adb with no physical access). The `zaqe_direct_pcm_fix.zip` module in this repo instead ships a **fully non-interactive reimplementation** of ACP's key logic ("Patch - new logic"): it neutralizes the `AUDIO_OUTPUT_FLAG_DEEP_BUFFER` flag on the `deep_buffer` port (→ `AUDIO_OUTPUT_FLAG_NONE`), alongside the `direct_pcm` fix above. Both patches are applied together, no prompts. **Note:** on the P30 this module turned out to be unnecessary and harmful (crackle, volume) — see the Viper section above.
 
 ### 🔢 Module: unique USB serial number
 Like G88, ZAQE ships with the generic USB serial `0123456789ABCDEF` by default, which collides with other MTK devices connected to the same computer. The `zaqe_serial_persist.zip` module sets a unique serial on every boot.
@@ -359,8 +338,8 @@ The P30 firmware **never drives the DAC's (ES9018) hardware volume** from the An
 ### 🧰 Module: tinymix (`zaqe_tinymix.zip`)
 A static arm64 build of `tinymix` (TinyALSA, BSD) in `/system/bin`. Handy for inspecting the DAC controls, e.g. `tinymix -D 0 contents`, `tinymix -D 0 set "ES9018 Headphone Volume" 30 30`.
 
-### 🧠 Module: swappiness (`zaqe_swappiness_fix.zip`)
-Sets the memory-cgroup swappiness (system 40, apps 50) and keeps `system_server`, `surfaceflinger` and the composer in the `system` group, so the core of the system is not pushed to swap before the apps.
+### ⚙️ Module: system tweaks (`zaqe_tweaks.zip`)
+One module instead of several. After boot it applies four verified tweaks: **governor `performance` only while audio plays** (`schedutil` otherwise, fewer CPU clock drops that cause stutter), **`cpufreq_sched_disable=1`** (rarer brief CPU frequency dips when the screen dims), **swappiness** of the memory groups (system 40, apps 50; `system_server`, `surfaceflinger` and the composer kept in the `system` group) and **system adaptations off** (adaptive battery, adaptive charging, adaptive connectivity, Wi-Fi suspend; less audio jitter). Each part can be switched off in `/data/adb/zaqe_tweaks.conf` (a `name=0` line, after a reboot). It does not touch the Viper/Dolby modules or the volume.
 
 ### 📵 Module: modem off + Viper keepalive (`zaqe_modem_viper_keep.zip`)
 The P30 has no SIM and no usable modem, and the modem (MD1) crashes and is reset in a loop every ~15 s (`ccci_mdinit` / `gsm0710muxd`), waking the CPU and possibly causing audio stutter. After boot the module stops these services (`gsm0710muxd`, `ccci_mdinit`, `ccci_rpcd`, `volte_md_status`).
@@ -403,10 +382,10 @@ Order matters. Verify each step before moving on.
 1. `zaqe_serial_persist.zip` (unique USB serial, handy with several devices).
 2. `zaqe_tinymix.zip` (tool to inspect the DAC).
 3. `zaqe_volume_fix.zip` (the knob drives the ES9018 hardware volume; cap `MAX` in `/data/adb/zaqe_volume.conf`).
-4. `zaqe_v4a_own.zip`, **reboot**, then `V4A_RE.apk` (Viper; do not install `zaqe_direct_pcm_fix.zip`).
-5. `zaqe_swappiness_fix.zip`, `allapps_doze_whitelist.zip`, `zaqe_jitter_silencer.zip` (stability with the screen off).
+4. `zaqe_v4a_own.zip`, **reboot**, then `V4A_RE.apk` (Viper).
+5. `zaqe_tweaks.zip` (governor, CPU clock, swappiness, jitter) and `allapps_doze_whitelist.zip` (stability with the screen off).
 6. `zaqe_modem_viper_keep.zip` (stops the modem loop and keeps Viper alive).
-7. Optional: `zaqe_debloat_light.zip` (disables unneeded packages and location), `zaqe_audio_rt.zip` (experiment, see below) and `zaqe_audio_logger.zip` (measurement only, changes nothing).
+7. Optional: `zaqe_debloat_light.zip` (disables unneeded packages and location).
 
 **4. Verification (everything through `adb shell su -c "..."`)**
 - Modem stopped: `getprop init.svc.ccci_mdinit` → `stopped`, and `dmesg` no longer collects `MD exception` lines.
@@ -426,12 +405,11 @@ Order matters. Verify each step before moving on.
 - **Without Viper the volume jumps.** Viper has a preamp and a limiter; when the effect detaches, the signal goes through raw and is louder. Keep the headphone volume low until you are sure the effect works.
 - **`loadavg` around 13 on an idle system is not load.** `top` then shows about 770% idle out of 800%. Most likely kernel threads in D state that count toward the average. Use `top` and `/proc/pressure/*` to judge load.
 - **Small mixer buffer.** The main mixer thread `AudioOut_D` (48 kHz) has a 256-frame HAL buffer (about 5 ms). Low latency, but little tolerance for lateness.
-- **The mixer thread is not real-time.** `AudioOut_D` runs as a normal CFS thread (`SCHED_OTHER`, nice −19); only `FastMixer` and the HAL `writer` are `SCHED_FIFO` (prio 3). Under CPU load the mixer can be late. The `zaqe_audio_rt` module gives `AudioOut_*` `SCHED_FIFO` prio 2 (experiment; the audible effect is unverified). The toybox syntax is `chrt -f -p PID PRIO`.
+- **The mixer thread is not real-time.** `AudioOut_D` runs as a normal CFS thread (`SCHED_OTHER`, nice −19); only `FastMixer` and the HAL `writer` are `SCHED_FIFO` (prio 3). Under CPU load the mixer can be late. The toybox syntax is `chrt -f -p PID PRIO`.
 - **Audio policy.** `audio_policy_configuration.xml` declares PCM up to 192 kHz and `AUDIO_FORMAT_DSD_PCM` for 88.2/176.4/352.8 kHz, but the HAL has no DSD handling (see below). Do not assume that what is in the XML works.
 - **ES9018** is powered only during playback; writing to `/proc/es9018*` panics the kernel.
 - **BesLoudness (MTK).** `persist.vendor.audiohal.besloudness_state=1` enables multiband dynamic range control (DRC) and filters in MediaTek's audio path. In `/vendor/etc/audio_param/PlaybackDRC_AudioParam.xml` the `Music` scene has 8 bands with thresholds from −50 to −20 dB and a gain of 3072 (on a 1/256 dB scale that is about +12 dB) for quiet passages, and the `Ring` scene about +24 dB; the headphone compensation (HCF) is zeroed. **This is my interpretation of the parameter names and scales — not verified by ear or measurement**; if it is right, quieter passages of music are boosted, i.e. dynamics are compressed. To test: `setprop persist.vendor.audiohal.besloudness_state 0` and restart `audioserver`, then compare by ear.
 - **microSD `read_ahead_kb`** can be changed (`/sys/block/mmcblk1/queue/read_ahead_kb`, root), but a test on a 35 MB FLAC showed no difference (512 KB: 62–66 MB/s, 4096 KB: 61–69 MB/s), so it is not a bottleneck.
-- **Measure instead of guessing.** The `zaqe_audio_logger` module writes every 20 s while playing (every 5 min when idle) to `/data/local/tmp/zaqe_audio.log`: underruns, load, CPU frequencies, temperature, memory/swap, Viper state and screen state; and to `/data/local/tmp/zaqe_events.log`: audio warnings, process kills and lmkd. Pull it with `adb pull /data/local/tmp/zaqe_audio.log`.
 - **Two MTK devices at once** share the fastboot serial `0123456789ABCDEF`; unplug one before flashing the other.
 - **The first boot after unlocking** and every boot show the `orange state` screen (about 5 s delay in `lk`). Removing that delay requires patching `lk` via BROM and is risky — not done.
 
@@ -439,7 +417,7 @@ Order matters. Verify each step before moving on.
 
 The following comes from the module authors' own descriptions; **I did not test them on this device**, so treat it as a list of ideas, not recommendations.
 - [Audio misc settings](https://github.com/Magisk-Modules-Alt-Repo/audio-misc-settings) — raises the AudioFlinger resampler quality and disables the effects framework. ⚠️ Disabling the effects framework **breaks Viper4Android**, so this module excludes it.
-- [Audio jitter silencer](https://github.com/yzyhk904/audio-jitter-silencer) — raises audioserver's priority (SCHED_FIFO) and tunes buffers. Our `zaqe_jitter_silencer` only does part of it (turns off system adaptations); I did not check the full module for P30 compatibility.
+- [Audio jitter silencer](https://github.com/yzyhk904/audio-jitter-silencer) — raises audioserver's priority (SCHED_FIFO) and tunes buffers. Our `zaqe_tweaks` only does part of it (turns off system adaptations); I did not check the full module for P30 compatibility.
 - [Hi-Res Audio](https://awesome.ecosyste.ms/projects/github.com%2Fadivenxnataly%2Fhi-resaudio) (MediaTek) — edits the audio policy to unlock up to 32-bit/192 kHz. The P30 already declares PCM up to 192 kHz, so the gain is doubtful.
 - [USB Samplerate Unlocker](https://magisk-web.pages.dev/modules/usb-samplerate-unlocker/) and [Audio samplerate changer](https://magisk-web.pages.dev/modules/audio-samplerate-changer) — for an external USB DAC, not the built-in ES9018.
 - "Performance" modules ([Uperf](https://ximitime.com/double-your-android-gaming-performance-with-the-uperf-module-5942/), [PerfMTK](https://awesome.ecosyste.ms/projects/github.com%2FJUANIMAN%2FPerfMTK), [LKT](https://www.github.com/korom42/legendary_kernel_tweaks)) — aimed at games/CPU; PerfMTK targets Mali GPUs while the P35 has a PowerVR, so it may not fit. There is no evidence of a benefit for audio.
@@ -451,17 +429,16 @@ Disables (for user 0, `pm disable-user`) a short list of packages a DAP does not
 
 Measured effect (right after applying): memory usage practically unchanged, since those packages were not running anyway; the gain is mainly fewer wake-ups from location services and telemetry, to be judged with the logger.
 
-### 🎚️ Older 32-bit ViPER4Android drivers: `zaqe_v4a_classic.zip` and `zaqe_v4a_2340.zip`
-I had assumed the classic (32-bit) Viper could not work because `audioserver` is 64-bit. That was wrong: effects are loaded by the **32-bit audio HAL service** (`android.hardware.audio.service.mediatek`, `IEffectsFactory 7.0`), so 32-bit `libv4a_fx.so` drivers load fine. Two ready modules (each registers the driver in `audio_effects.xml` under UUID `41d3c987-e6cf-11e3-a88a-11aba5d5c51b`):
+### 🎚️ Older 32-bit ViPER4Android drivers: `zaqe_v4a_classic.zip`
+I had assumed the classic (32-bit) Viper could not work because `audioserver` is 64-bit. That was wrong: effects are loaded by the **32-bit audio HAL service** (`android.hardware.audio.service.mediatek`, `IEffectsFactory 7.0`), so 32-bit `libv4a_fx.so` drivers load fine. A ready module (registers the driver in `audio_effects.xml` under UUID `41d3c987-e6cf-11e3-a88a-11aba5d5c51b`):
 
 | Module | Driver | App |
 |---|---|---|
 | `zaqe_v4a_classic.zip` | ViPER4Android FX 2.7.2.1, driver 2.5.0.4 (from [ViPER4AndroidRepackaged](https://github.com/programminghoch10/ViPER4AndroidRepackaged)) | `V4A_classic_2.7.2.1.apk` (`com.pittvandewitt.viperfx`) |
-| `zaqe_v4a_2340.zip` | ViPER4Android 2.3.4.0 (from [Miyaku/mkv4a-old](https://www.github.com/Miyaku/mkv4a-old)) | `V4A_2.3.4.0_old.apk` (`com.vipercn.mokee.viper4android_v2`) |
 
-**Only one** of the three Viper modules should be enabled (`zaqe_v4a_own`, `zaqe_v4a_classic`, `zaqe_v4a_2340`); add a `disable` file to the others and reboot. To verify: `dumpsys media.audio_flinger | grep -i viper` shows the driver version (`[2.5.0.4]` or `[2.3.4.0]`), and during playback there must be at least "1 Effect Chains". The keepalive module (`zaqe_modem_viper_keep`, v3) picks the app that matches the enabled module by itself. Which one sounds best is a matter of ears; it was not measured.
+**Only one** of the Viper modules should be enabled (`zaqe_v4a_own`, `zaqe_v4a_classic`); add a `disable` file to the others and reboot. To verify: `dumpsys media.audio_flinger | grep -i viper` shows the driver version (`[2.5.0.4]`), and during playback there must be at least "1 Effect Chains". The keepalive module (`zaqe_modem_viper_keep`, v3) picks the app that matches the enabled module by itself. Which one sounds best is a matter of ears; it was not measured.
 
-> **⚠️ Test result for the 2.3.4.0 driver (P30):** the driver loads (`ViPER4Android [2.3.4.0]`) but **does not process audio**: neither the old app (2.4.0.1) nor 2.7.2.1 attach the effect to the output (0 "Effect Chains"), and "Driver status" shows `NEON enabled: No`, `Status: Abnormal`, `Audio format: Unsupported`. The 2.5.0.4 driver (`zaqe_v4a_classic`) under the same conditions gives `NEON: Yes`, `Status: Normal` and "1 Effect Chains". So `zaqe_v4a_classic` is the recommended one; `zaqe_v4a_2340` stays as material for further attempts (e.g. a different `libv4a_fx` build with NEON detection that works on arm64).
+> The older 2.3.4.0 driver loaded but **did not process audio** (`NEON enabled: No`, `Status: Abnormal`, no "Effect Chains"), so it is not in the repo. The 2.5.0.4 driver (`zaqe_v4a_classic`: `NEON: Yes`, `Status: Normal`) works.
 
 ### 🔊 Dolby Atmos as an alternative to Viper (`dolby/build_zaqe_dolby.py`)
 Dolby Atmos (DAX 1.9.3, 32-bit libraries) **works on the P30** because the effects HAL is 32-bit. For licensing reasons **the Dolby blobs are not in this repo**: the script `dolby/build_zaqe_dolby.py` downloads them from the public module [reiryuki/Dolby-Atmos-Material-Design-Magisk-Module](https://github.com/reiryuki/Dolby-Atmos-Material-Design-Magisk-Module) and assembles `zaqe_dolby.zip` on your computer (Python 3 and internet, no extra packages): `python dolby/build_zaqe_dolby.py`.
@@ -473,32 +450,21 @@ Dolby Atmos (DAX 1.9.3, 32-bit libraries) **works on the P30** because the effec
 
 Known limitations: foobar2000 in AAudio/direct mode bypasses the mixer (bit-perfect), so none of these effects work there; older Viper apps (2.3–2.5) do not process audio on Android 12; when the screen dims the CPU clock can drop briefly (about 1.05 GHz), which may cause short glitches regardless of the effect.
 
-### 🧪 Modules: mixer-priority experiment and logger (`zaqe_audio_rt.zip`, `zaqe_audio_logger.zip`)
-`zaqe_audio_rt.zip` (**experimental**) gives the `AudioOut_*` mixer threads real-time `SCHED_FIFO` priority 2 (re-applied every 30 s because the threads are recreated). Rationale: see "The mixer thread is not real-time" above. I have not verified the audible effect; disable it with a `disable` file and a reboot.
-
-`zaqe_audio_logger.zip` is **diagnostic only** — it changes nothing, it just writes measurements to `/data/local/tmp/zaqe_audio.log` and `zaqe_events.log` (described in "Tips and findings").
-
 ### Magisk modules in this repo
 | File | What it does |
 |---|---|
-| `zaqe_direct_pcm_fix.zip` | ⚠️ **Not recommended** (crackle/distortion, not needed for Viper). Removes `AUDIO_OUTPUT_FLAG_DIRECT` from `direct_pcm` and neutralizes `deep_buffer` |
 | `zaqe_v4a_own.zip` | Registers the ViPER4Android RE 8.0 DSP engine in `audio_effects.xml` (v2; own installer, no MMT Extended) |
 | `zaqe_v4a_classic.zip` | Registers the older 32-bit ViPER4Android FX 2.7.2.1 driver (2.5.0.4); instead of `zaqe_v4a_own` |
-| `zaqe_v4a_2340.zip` | Registers the ViPER4Android 2.3.4.0 driver; instead of the other Viper modules |
 | `dolby/build_zaqe_dolby.py` | Script that builds `zaqe_dolby.zip` (Dolby Atmos) from blobs downloaded from the public module; no blobs in the repo |
 | `zaqe_volume_fix.zip` | Knob/keys drive the ES9018 hardware volume (`MAX` cap in `/data/adb/zaqe_volume.conf`) |
 | `zaqe_tinymix.zip` | Adds the `tinymix` tool (arm64, BSD) |
-| `zaqe_swappiness_fix.zip` | Memory-cgroup swappiness (system 40, apps 50) and `system_server`/`surfaceflinger` kept in the `system` group |
 | `zaqe_serial_persist.zip` | Sets a unique USB serial number on every boot |
 | `allapps_doze_whitelist.zip` | Whitelists every user app from Doze/background throttling on every boot |
-| `zaqe_jitter_silencer.zip` | Turns off adaptive battery / adaptive charging / adaptive connectivity / Wi-Fi suspend on every boot (less audio jitter; own non-interactive equivalent of the G88 module) |
+| `zaqe_tweaks.zip` | Governor `performance` only while playing, `cpufreq_sched_disable`, swappiness and system adaptations off (each part can be switched off in `/data/adb/zaqe_tweaks.conf`) |
 | `zaqe_modem_viper_keep.zip` | Stops the modem reset loop (no SIM) and keeps the Viper4Android process alive (restarts it after a kill, exempts it from standby) |
-| `zaqe_audio_rt.zip` | 🧪 Experiment: real-time priority (`SCHED_FIFO` 2) for the `AudioOut_*` mixer threads |
-| `zaqe_audio_logger.zip` | Diagnostics only: every 20 s while playing it logs underruns, load, CPU, temperature, memory and Viper state |
 | `zaqe_debloat_light.zip` | Disables a short list of unneeded Google/system packages and location (list in `packages.txt`, removing the module restores them) |
 | `V4A_RE.apk` | The ViPER4Android RE 8.0 app (`com.wstxda.viper4android`, UI/control for the effect) — must match `zaqe_v4a_own.zip` v2 |
 | `V4A_classic_2.7.2.1.apk` | ViPER4Android FX 2.7.2.1 app (`com.pittvandewitt.viperfx`) — for `zaqe_v4a_classic.zip` |
-| `V4A_2.3.4.0_old.apk` | Old ViPER4Android app (`com.vipercn.mokee.viper4android_v2`) — for `zaqe_v4a_2340.zip` |
 | `patched_boot.zip` | `boot_a_patched.img` — Magisk-patched boot (Android 12, stock P30, 4 GB). Only fits the same firmware build; flash with `fastboot flash boot_a boot_a_patched.img` |
 
 Install modules: Magisk → Modules → Install from storage → pick the `.zip` file → reboot. Install the APK like any normal app.
