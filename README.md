@@ -215,11 +215,25 @@ Zmierzony efekt (zaraz po zastosowaniu): zajętość pamięci praktycznie bez zm
 
 ### 🔊 Dolby Atmos jako alternatywa dla Vipera (`dolby/build_zaqe_dolby.py`)
 Dolby Atmos (DAX 1.9.3, biblioteki 32-bit) **działa na P30**, bo HAL efektów jest 32-bitowy. Ze względów licencyjnych **bloby Dolby nie są w tym repo**: skrypt `dolby/build_zaqe_dolby.py` pobiera je z publicznego modułu [reiryuki/Dolby-Atmos-Material-Design-Magisk-Module](https://github.com/reiryuki/Dolby-Atmos-Material-Design-Magisk-Module) i składa `zaqe_dolby.zip` na Twoim komputerze (Python 3 i internet, bez dodatkowych pakietów): `python dolby/build_zaqe_dolby.py`.
-1. Wgraj `zaqe_dolby.zip` w Magisku i zrestartuj. Moduł rejestruje efekt `dlb_atmos` w `audio_effects.xml`, sam instaluje aplikację Atmos (`com.atmos`) i wyłącza ograniczenie hidden API (`hidden_api_policy=0`), bez którego aplikacja wywala się przy starcie.
+1. Wyłącz moduł `zaqe_v4a_own` (patrz „Jak przełączyć” niżej), wgraj `zaqe_dolby.zip` w Magisku i zrestartuj. Moduł rejestruje efekt `dlb_atmos` w `audio_effects.xml`, sam instaluje aplikację Atmos (`com.atmos`) i wyłącza ograniczenie hidden API (`hidden_api_policy=0`), bez którego aplikacja wywala się przy starcie.
 2. W aplikacji Dolby Atmos wybierz profil **Music** i włącz efekt. Weryfikacja: `dumpsys media.audio_flinger | grep -i dlb` pokazuje bibliotekę, a podczas grania „1 Effect Chains".
 3. Odinstalowanie modułu cofa ustawienia hidden API i usuwa aplikację.
 
-**Dolby albo Viper, nie oba naraz.** Moduły `zaqe_dolby` i `zaqe_v4a_own` zapisują własną wersję `audio_effects.xml`, więc działa tylko ostatnio zamontowana; dwa efekty jednocześnie dają też podwójne przetwarzanie i więcej CPU, więc nie jest to zalecane. Przełączanie: dodaj plik `disable` w katalogu modułu, którego nie chcesz, i zrestartuj. Viper, który działa: `zaqe_v4a_own.zip` + `V4A_RE.apk`. W moich odsłuchach Dolby brzmiał lepiej niż Viper, ale to subiektywna ocena jednego użytkownika.
+**Wybierz jedno: Viper albo Dolby, nie oba naraz.** Oba moduły zapisują własny `audio_effects.xml`, więc działa tylko ten zamontowany jako ostatni, a dwa efekty jednocześnie to podwójne przetwarzanie i więcej CPU (w moim teście razem brzmiały średnio, więc nie polecam).
+
+| | Viper4Android RE | Dolby Atmos |
+|---|---|---|
+| Pliki | `zaqe_v4a_own.zip` + `V4A_RE.apk` (oba w repo) | `zaqe_dolby.zip` budowany skryptem `dolby/build_zaqe_dolby.py` (bloby Dolby nie są w repo) |
+| Charakter | własny korektor i wiele ręcznych ustawień | gotowe profile (Music, Movie, Game, Voice), graficzny korektor 20 pasm |
+| Instalacja | wgraj moduł, restart, zainstaluj aplikację | zbuduj zip, wgraj, restart (aplikacja instaluje się sama) |
+
+**Jak przełączyć się z jednego na drugi:**
+1. W Magisku wyłącz moduł efektu, którego nie chcesz (przełącznik albo pusty plik `disable` w `/data/adb/modules/<nazwa>/`).
+2. Włącz moduł tego, którego chcesz.
+3. Zrestartuj urządzenie.
+4. Otwórz właściwą aplikację (`V4A_RE.apk` albo Atmos) i włącz efekt. Weryfikacja: `dumpsys media.audio_flinger | grep -i -E "v4a|dlb"` pokazuje bibliotekę aktywnego efektu.
+
+Którego używać, to kwestia gustu. U siebie zostawiłem Viper4Android RE.
 
 Znane ograniczenia: foobar2000 w trybie AAudio/direct omija mikser (bit-perfect), więc żaden z tych efektów tam nie zadziała; starsze aplikacje Vipera (2.3–2.5) nie przetwarzają dźwięku na Androidzie 12; podczas przyciemniania ekranu zegar CPU potrafi chwilowo spaść (ok. 1,05 GHz), co może powodować krótkie przycięcia niezależnie od efektu.
 
@@ -451,11 +465,25 @@ Measured effect (right after applying): memory usage practically unchanged, sinc
 
 ### 🔊 Dolby Atmos as an alternative to Viper (`dolby/build_zaqe_dolby.py`)
 Dolby Atmos (DAX 1.9.3, 32-bit libraries) **works on the P30** because the effects HAL is 32-bit. For licensing reasons **the Dolby blobs are not in this repo**: the script `dolby/build_zaqe_dolby.py` downloads them from the public module [reiryuki/Dolby-Atmos-Material-Design-Magisk-Module](https://github.com/reiryuki/Dolby-Atmos-Material-Design-Magisk-Module) and assembles `zaqe_dolby.zip` on your computer (Python 3 and internet, no extra packages): `python dolby/build_zaqe_dolby.py`.
-1. Flash `zaqe_dolby.zip` in Magisk and reboot. The module registers the `dlb_atmos` effect in `audio_effects.xml`, installs the Atmos app (`com.atmos`) by itself and lifts the hidden-API restriction (`hidden_api_policy=0`) without which the app crashes at start.
+1. Switch off the `zaqe_v4a_own` module (see "How to switch" below), flash `zaqe_dolby.zip` in Magisk and reboot. The module registers the `dlb_atmos` effect in `audio_effects.xml`, installs the Atmos app (`com.atmos`) by itself and lifts the hidden-API restriction (`hidden_api_policy=0`) without which the app crashes at start.
 2. In the Dolby Atmos app select the **Music** profile and enable the effect. Verification: `dumpsys media.audio_flinger | grep -i dlb` shows the library, and during playback there is "1 Effect Chains".
 3. Removing the module reverts the hidden-API settings and uninstalls the app.
 
-**Dolby or Viper, not both.** The modules `zaqe_dolby` and `zaqe_v4a_own` each ship their own `audio_effects.xml`, so only the one mounted last is used; two effects at once also means double processing and more CPU, so it is not recommended. To switch, add a `disable` file to the module directory you do not want and reboot. The Viper setup that works: `zaqe_v4a_own.zip` + `V4A_RE.apk`. In my listening Dolby sounded better than Viper, but that is one user's subjective opinion.
+**Pick one: Viper or Dolby, not both at once.** Both modules ship their own `audio_effects.xml`, so only the one mounted last is used, and two effects at once means double processing and more CPU (together they sounded mediocre in my test, so I do not recommend it).
+
+| | Viper4Android RE | Dolby Atmos |
+|---|---|---|
+| Files | `zaqe_v4a_own.zip` + `V4A_RE.apk` (both in the repo) | `zaqe_dolby.zip` built by `dolby/build_zaqe_dolby.py` (the Dolby blobs are not in the repo) |
+| Character | its own equalizer and many manual settings | ready profiles (Music, Movie, Game, Voice), a 20-band graphic equalizer |
+| Install | flash the module, reboot, install the app | build the zip, flash, reboot (the app installs itself) |
+
+**How to switch from one to the other:**
+1. In Magisk switch off the module of the effect you do not want (the toggle, or an empty `disable` file in `/data/adb/modules/<name>/`).
+2. Switch on the module of the one you want.
+3. Reboot.
+4. Open the matching app (`V4A_RE.apk` or Atmos) and enable the effect. Check: `dumpsys media.audio_flinger | grep -i -E "v4a|dlb"` shows the library of the active effect.
+
+Which one to use is a matter of taste. On my own devices I left Viper4Android RE.
 
 Known limitations: foobar2000 in AAudio/direct mode bypasses the mixer (bit-perfect), so none of these effects work there; older Viper apps (2.3–2.5) do not process audio on Android 12; when the screen dims the CPU clock can drop briefly (about 1.05 GHz), which may cause short glitches regardless of the effect.
 
